@@ -20,8 +20,8 @@ import java.util.concurrent.Executor
  * und Vorschläge/Autokorrektur liefen in der falschen Sprache.
  *
  * Der [QueueExecutor] macht das Rennen deterministisch: Aufträge werden nur
- * gesammelt und in frei wählbarer Reihenfolge ausgeführt. `und` kommt nur im
- * deutschen, `the` nur im englischen Korpus vor — damit ist belegbar, *welche*
+ * gesammelt und in frei wählbarer Reihenfolge ausgeführt. `verwaltung` kommt
+  * nur im deutschen, `government` nur im englischen Korpus vor — damit ist belegbar, *welche*
  * Engine gerade aktiv ist.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -70,7 +70,7 @@ class WordPredictionManagerEngineTest {
             "die verspaetete deutsche Engine darf die englische nicht ersetzen",
             manager.engine === english
         )
-        assertEquals("englische Engine bleibt aktiv", 0.0, manager.engine!!.baseScore("und"), 0.0)
+        assertEquals("englische Engine bleibt aktiv", 0.0, manager.engine!!.baseScore("verwaltung"), 0.0)
     }
 
     @Test
@@ -80,12 +80,12 @@ class WordPredictionManagerEngineTest {
 
         manager.loadEngine(Languages.de)
         io.run(0)
-        assertTrue("deutscher Korpus muss geladen sein", manager.engine!!.baseScore("und") > 0.0)
+        assertTrue("deutscher Korpus muss geladen sein", manager.engine!!.baseScore("verwaltung") > 0.0)
 
         manager.loadEngine(Languages.en, forceReload = true)
         io.run(1)
         assertTrue("englischer Korpus muss geladen sein", manager.engine!!.baseScore("the") > 0.0)
-        assertEquals("deutsche Woerter sind weg", 0.0, manager.engine!!.baseScore("und"), 0.0)
+        assertEquals("deutsche Woerter sind weg", 0.0, manager.engine!!.baseScore("verwaltung"), 0.0)
     }
 
     @Test

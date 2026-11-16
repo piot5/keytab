@@ -1,15 +1,19 @@
 package com.piotv.keytab.ime
 
 import android.content.Context
+import android.content.ClipboardManager
 import android.os.Handler
 import android.os.Looper
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import com.piotv.keytab.R
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 import java.util.concurrent.Executor
 
 /** Direkter Executor: Runnables laufen synchron → deterministische Tests. */
@@ -219,6 +224,152 @@ class EditorPanelTest {
             assertEquals(1, panel.openFilesCounter)
         } finally {
             small.delete()
+        }
+    }
+
+    // ---------- v0.25: Toolbar (Save/Send/Copy/Reload/Clear), Picker, closeAll ----------
+
+    @After
+    fun resetSafTestHook() {
+        SafAccess.resetForTests()
+    }
+
+    private fun toolbarButton(root: View, id: Int): Button {
+        val b = root.findViewById<Button>(id)
+        assertNotNull("Toolbar-Schaltfläche im Layout", b)
+        return b!!
+    }
+
+    @Test
+    fun `Save ohne Dokument schreibt atomar in die Default-Datei`() {
+        val root = inflateKeyboardRoot(app)
+        EditorPanel(app, root, directExecutor, Handler(Looper.getMainLooper()))
+        val et = root.findViewById<EditText>(R.id.editor_input)
+        et.setText("persistiert")
+        val target = java.io.File(app.getExternalFilesDir(null) ?: app.filesDir, "keytab_editor.txt")
+        try {
+            toolbarButton(root, R.id.btn_editor_save).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("Inhalt landet in der Default-Datei", "persistiert", target.readText())
+        } finally {
+            target.delete()
+        }
+    }
+
+    @Test
+    fun `Send-up leitet Auswahl an die App und toasts bei leerem Editor`() {
+        val sent = mutableListOf<String>()
+        val root = inflateKeyboardRoot(app)
+        val et = root.findViewById<EditText>(R.id.editor_input)
+
+        EditorPanel(app, root, directExecutor, Handler(Looper.getMainLooper())) { sent += it }
+        toolbarButton(root, R.id.btn_editor_send_up).performClick()
+        assertEquals("leerer Editor → nur Toast, kein Senden", 0, sent.size)
+
+        et.setText("sende mich")
+        toolbarButton(root, R.id.btn_editor_send_up).performClick()
+        assertEquals(listOf("sende mich"), sent)
+    }
+
+    @Test
+    fun `Copy packt den Editor-Inhalt ins Clipboard`() {
+        val root = inflateKeyboardRoot(app)
+        EditorPanel(app, root, directExecutor, Handler(Looper.getMainLooper()))
+        val et = root.findViewById<EditText>(R.id.editor_input)
+
+        toolbarButton(root, R.id.btn_editor_copy).performClick()
+        assertEquals("leerer Editor → Hinweis statt Kopie",
+            app.getString(R.string.editor_empty_nothing), ShadowToast.getTextOfLatestToast())
+
+        et.setText("clip mich")
+        toolbarButton(root, R.id.btn_editor_copy).performClick()
+        val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        assertEquals("clip mich", cm.primaryClip?.getItemAt(0)?.text?.toString())
+        assertEquals(app.getString(R.string.editor_copied), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun `Reload meldet fehlende Default-Datei Clear leert das Feld`() {
+        val root = inflateKeyboardRoot(app)
+        EditorPanel(app, root, directExecutor, Handler(Looper.getMainLooper()))
+        val et = root.findViewById<EditText>(R.id.editor_input)
+        et.setText("alter stand")
+
+        toolbarButton(root, R.id.btn_editor_reload).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("fehlende Datei wird als leer geladen und gemeldet",
+            app.getString(R.string.editor_file_empty), ShadowToast.getTextOfLatestToast())
+        assertEquals("", et.text.toString())
+
+        et.setText("wieder was")
+        toolbarButton(root, R.id.btn_editor_clear).performClick()
+        assertEquals("", et.text.toString())
+    }
+
+    @Test
+    fun `Load-Picker ohne SAF faellt ohne Fenster auf den Toast zurueck`() {
+        val root = inflateKeyboardRoot(app)
+        EditorPanel(app, root, directExecutor, Handler(Looper.getMainLooper()))
+        toolbarButton(root, R.id.btn_editor_load).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("IME ohne Fenstertoken → Dialog nicht zeigbar",
+            app.getString(R.string.dialog_unavailable), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun `Load-Picker mit SAF-Zweig arbeitet den Baum-Pfad ab`() {
+        val root = inflateKeyboardRoot(app)
+        EditorPanel(app, root, directExecutor, Handler(Looper.getMainLooper()))
+        try {
+            SafAccess.override = true // Testhaken: Tree vorhanden, kein echter Provider nötig
+            toolbarButton(root, R.id.btn_editor_load).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("SAF-Picker scheitert am fehlenden Fenster ebenso sanft",
+                app.getString(R.string.dialog_unavailable), ShadowToast.getTextOfLatestToast())
+        } finally {
+            SafAccess.resetForTests()
+        }
+    }
+
+    @Test
+    fun `closeAllFiles resettet Zaehler Editor und Save-Ziel`() {
+        val root = inflateKeyboardRoot(app)
+        val panel = EditorPanel(app, root, directExecutor, Handler(Looper.getMainLooper()))
+        val et = root.findViewById<EditText>(R.id.editor_input)
+        val f = java.io.File(app.cacheDir, "close_test.txt")
+        f.writeText("inhalt")
+        try {
+            panel.openFile(f)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(1, panel.openFiles)
+
+            panel.closeAllFiles()
+            assertEquals("Zaehler zurueck", 0, panel.openFiles)
+            assertEquals("Editor geleert", "", et.text.toString())
+        } finally {
+            f.delete()
+        }
+    }
+
+    @Test
+    fun `openTarget laedt Pfade und verwirft unbedienbare content-URIs sanft`() {
+        val root = inflateKeyboardRoot(app)
+        val panel = EditorPanel(app, root, directExecutor, Handler(Looper.getMainLooper()))
+        val et = root.findViewById<EditText>(R.id.editor_input)
+        val f = java.io.File(app.cacheDir, "target_test.txt")
+        f.writeText("pfad-ziel")
+        try {
+            panel.openTarget(f.absolutePath)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("pfad-ziel", et.text.toString())
+
+            et.setText("bleibt")
+            panel.openTarget("content://unbekannt.authority/tree/x")
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("Ohne Provider bleibt der alte Inhalt (Fehler wird gemeldet)",
+                "bleibt", et.text.toString())
+        } finally {
+            f.delete()
         }
     }
 }

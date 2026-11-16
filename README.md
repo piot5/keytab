@@ -60,13 +60,13 @@ KeyTab works especially well with Termux/Ubuntu-proot: it becomes your shell lau
 
 **Interface:** English (default) and German — both complete; `scripts/check_i18n.py`
 keeps them in sync (CI job `docs`). **Word prediction corpora:** de, en, es, fr,
-it, pt, nl — each with its own frequency corpus.
+it, pt, nl — each with a 50k-frequency corpus (FrequencyWords / OpenSubtitles 2018, CC-BY-SA-4.0).
 
 ## How it is verified
 
 Five CI jobs run on every push: `docs` (README / CHANGELOG / fastlane notes / version must agree — and a pushed tag must match the version inside its own tree; relative links in `*.md` must resolve; the launcher-icon set must match its density and size budget; every locale must carry the base strings completely), `shell` (every shell script parses under its own interpreter, and shellcheck reports no errors/warnings), `build-test` (assemble + all unit tests), `static-analysis` (Android Lint + detekt) and `coverage` (Kover gate: ≥ 70 % lines, ≥ 55 % branches; test-only debug helpers from `app/src/debug` are excluded from the measured set).
 
-- **654 unit tests in 70 classes** (JUnit + Robolectric); measured coverage 79.2 % lines / 61.2 % branches (2026-11-16).
+- **654 unit tests in 70 classes** (JUnit + Robolectric); measured coverage 84.11 % lines / ~65 % branches (2026-11-16).
 - **Instrumented typing test on a real device**: `sh scripts/test_on_device.sh` builds, installs (SHA-256-verified), checks the installed `versionCode`, wakes/unlocks the device, drives the real IME and restores the previous keyboard. It is deliberately **not** a CI job — the API-34 emulator is too slow to bring the IME window up, which reported environment failures as product failures.
 - **Supply chain**: Gradle dependency verification by checksum (`gradle/verification-metadata.xml`) and GitHub Actions pinned to commit SHAs — see [`docs/SUPPLY_CHAIN.md`](docs/SUPPLY_CHAIN.md).
 

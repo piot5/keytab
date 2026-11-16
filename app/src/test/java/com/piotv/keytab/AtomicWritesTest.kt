@@ -56,4 +56,19 @@ class AtomicWritesTest {
         assertEquals("x", target.readText())
         target.deleteRecursively()
     }
+
+    @Test
+    fun `writeText toleriert Ziele ohne Parent-Angabe`() {
+        // Relativer Pfad im Arbeitsverzeichnis: File.parentFile == null deckt den
+        // null-afe Zweig von parentFile?.mkdirs(). Aufgeräumt wird im finally.
+        val target = File("aw_no_parent_test.tmp")
+        try {
+            AtomicWrites.writeText(target, "solo")
+            assertEquals("solo", target.readText())
+            assertFalse("auch hier bleibt kein .tmp liegen",
+                File(target.parent, target.name + ".tmp").exists())
+        } finally {
+            target.delete()
+        }
+    }
 }

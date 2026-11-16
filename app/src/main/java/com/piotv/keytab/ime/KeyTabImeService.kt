@@ -167,6 +167,12 @@ class KeyTabImeService : InputMethodService(), ThemeHost, TabHost, SuggestionHos
      * Ohne dieses Release behalten die Panels eine Referenz auf den alten
      * Root-View → jeder Rebuild (Theme-Wechsel, Konfigurationswechsel)
      * akkumuliert einen kompletten View-Baum (Memory-Leak).
+     *
+     * Router, Prediction-Manager und Skaler gehoeren mit abgeschnitten: der
+     * Manager haelt die Wortkorpus-Engine plus Closures auf diesen Service
+     * (onDestroy haette sonst trotzdem noch die teuerste Instanz am Leben),
+     * Router und Skaler halten ebenfalls Service-/Map-Referenzen. Voraussetzung:
+     * die User-Dict-Persistierung in [onDestroy] laeuft VOR diesem Release.
      */
     private fun releasePanels() {
         trailManager?.release()
@@ -177,6 +183,9 @@ class KeyTabImeService : InputMethodService(), ThemeHost, TabHost, SuggestionHos
         clipboardPanel = null
         snippetPanel = null
         keyboardRoot = null
+        inputRouter = null
+        predictionManager = null
+        keyScaler = null
         suggestionViews.fill(null)
         baseLetters.clear()
         suggestionController.clearLikelyHighlights()

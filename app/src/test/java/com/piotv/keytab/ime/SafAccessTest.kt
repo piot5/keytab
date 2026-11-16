@@ -67,4 +67,19 @@ class SafAccessTest {
         assertNull(SafAccess.treeUri(app))
         assertFalse(SafAccess.granted(app))
     }
+
+    // ---------- v0.25: Plattform-Pruefung der gespeicherten URI ----------
+
+    @Test
+    fun `Gespeicherte URI ohne Plattform-Genehmigung faellt auf null zurueck`() {
+        // URI direkt in die Prefs schreiben (ohne grant): die Plattform fuehrt
+        // keine Lese-Erlaubnis fuer sie → genau der Zustand nach einem Revoke
+        // im System-UI. treeUri muss null liefern (defensiver Fallback).
+        Prefs.of(app).edit()
+            .putString(SafAccess.KEY_TREE,
+                "content://com.android.externalstorage.documents/tree/primary%3ADocuments")
+            .commit()
+        assertNull("ohne gehaltene Lese-Erlaubnis kein Baum", SafAccess.treeUri(app))
+        assertFalse(SafAccess.granted(app))
+    }
 }

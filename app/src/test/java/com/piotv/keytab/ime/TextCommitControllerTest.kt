@@ -154,4 +154,29 @@ class TextCommitControllerTest {
         assertTrue(host.pm!!.currentTypedWord.isEmpty())
         assertEquals(3, host.haptics)
     }
+
+    // ---------- v0.25: fehlender Buchführungs-Zweig (Satzzeichen) ----------
+
+    @Test
+    fun `commit nicht-Buchstabe schliesst ein laufendes Wort ab`() {
+        val (c, host, appT) = rig()
+        c.commit("a")
+        c.commit("b")
+        assertEquals("ab", host.pm!!.currentTypedWord)
+        // Komma ist weder Buchstabe noch Space/Dot/Newline → Wort-Abschluss-Zweig.
+        c.commit(",")
+        assertEquals("Satzzeichen schliesst das laufende Wort",
+            "", host.pm!!.currentTypedWord)
+        assertEquals(listOf("ins:a", "ins:b", "ins:,"), appT.ops)
+    }
+
+    @Test
+    fun `commit nicht-Buchstabe ohne laufendes Wort ist Buchfuehrungs-NoOp`() {
+        val (c, host, appT) = rig()
+        c.commit(",")
+        // currentTypedWord leer → kein Wort-Abschluss, kein Crash; Commit bleibt.
+        assertEquals("", host.pm!!.currentTypedWord)
+        assertEquals(listOf("ins:,"), appT.ops)
+        assertEquals(1, host.shifts)
+    }
 }

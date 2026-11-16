@@ -185,4 +185,84 @@ class TrailManagerTest {
         m.clear()
         assertTrue(m.snapshotForTest().isEmpty())
     }
+
+    // ---------- v0.25: release(), Prefs-Listener, Backspace-Pause, Fade-Zyklus ----------
+
+    @Test
+    fun `release meldet den Prefs-Listener ab (kein Nachziehen mehr)`() {
+        enableTrail()
+        val m = manager()
+        m.snap('a')
+        m.release()
+        // Nach dem release duerfen Prefs-Aenderungen die Spur NICHT mehr leeren.
+        prefs().edit().putBoolean(ThemePrefs.KEY_TRAIL, false).commit()
+        assertEquals("Listener abgemeldet: Spur bleibt stehen", 1, m.snapshotForTest().size)
+    }
+
+    @Test
+    fun `Trail-aus-Preferences raeumen die Spur ab und refreshed`() {
+        enableTrail()
+        val m = manager()
+        m.snap('a')
+        prefs().edit().putBoolean(ThemePrefs.KEY_TRAIL, false).commit()
+        assertTrue("KEY_TRAIL=false → clear() im Listener",
+            m.snapshotForTest().isEmpty())
+    }
+
+    @Test
+    fun `Farb-und-Steps-Preferences refreshen ohne Clear`() {
+        enableTrail()
+        val m = manager()
+        m.snap('a')
+        prefs().edit().putInt(ThemePrefs.KEY_TRAIL_COLOR, 0xFFAA0000.toInt()).commit()
+        assertEquals("Farb-Change haelt die Spur", 1, m.snapshotForTest().size)
+        prefs().edit().putInt(ThemePrefs.KEY_TRAIL_STEPS, 7).commit()
+        assertEquals("Steps-Change haelt die Spur ebenfalls", 1, m.snapshotForTest().size)
+    }
+
+    @Test
+    fun `onBackspace friert die Spur ein und naechster Tap decays weiter`() {
+        enableTrail()
+        val m = manager()
+        m.snap('a')
+        m.onBackspace()
+        assertEquals("eingefroren: kein Decay durch Backspace", 0,
+            m.snapshotForTest()['a']?.first)
+        m.snap('b')
+        assertEquals("nach dem Einfrieren laeuft der Decay normal weiter", 1,
+            m.snapshotForTest()['a']?.first)
+        assertEquals(0, m.snapshotForTest()['b']?.first)
+    }
+
+    @Test
+    fun `traceWord ohne Klassifikation und ohne Top-Vorschlag aendert nichts`() {
+        enableTrail(trace = true)
+        val m = manager()
+        // unbekanntes Wort → classifyTypedWord null → Abbruch vor jeder Markierung.
+        m.traceWord("xyzw", engine("haus"), "xyzw")
+        assertTrue(m.snapshotForTest().isEmpty())
+
+        // bekanntes Wort ohne Top-Vorschlag: nur Abraeumen, keine neue Markierung.
+        m.traceWord("haus", engine("haus", "hallo"), null)
+        assertTrue(m.snapshotForTest().isEmpty())
+
+        m.snap('z') // Tippspur bleibt von den Abbruechen unberuehrt.
+        m.traceWord("haus", engine("haus", "hallo"), null)
+        assertEquals("Tippspur darf nicht mitgegessen werden", 1, m.snapshotForTest().size)
+    }
+
+    @Test
+    fun `Fade-Zyklus blendet die Treffer-Markierung in zwei Ticks weg`() {
+        enableTrail(trace = true)
+        val m = manager()
+        m.traceWord("haus", engine("haus", "hallo"), "haus")
+        assertEquals(4, m.snapshotForTest().size)
+
+        // Jeder Tick plant den naechsten ein — mehrfach abpumpen, bis Ruhe ist.
+        repeat(4) { org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks() }
+        for (c in "haus") {
+            assertNull("Trace-Buchstabe $c nach den Fade-Ticks entfernt",
+                m.snapshotForTest()[c])
+        }
+    }
 }

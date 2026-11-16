@@ -21,26 +21,40 @@ detekt {
     parallel = true
 }
 
-// Coverage-Gate: koverVerify ist das harte Gate (Zeilen-Coverage ≥ 60 %,
-// Branch-Coverage ≥ 45 %). Die Schwellen liegen bewusst ~5-7 Punkte unter dem
-// gemessenen Stand (Neumessung 2026-09-28, im README dokumentiert: 70,8 % Zeilen
-// (`LINE` 3228/4561) / 55,7 % Branch (`BRANCH` 1775/3186) im selben
-// aggregierten "application"-Report, den `koverVerify` prüft; `koverLog` nennt
-// für Zeilen 70,79 %). Sie fangen echte Regressionen, ohne bei kleinen Umbauten
-// zu flattern. Vorher stand hier 20 % — das war kein Schutz, sondern Deko.
+// Coverage-Gate: koverVerify ist das harte Gate (70 % Zeilen, 55 % Branches).
+// Die Schwellen liegen bewusst einige Punkte unter dem gemessenen Stand
+// (Neumessung 2026-11-16: 79,2 % Zeilen (4075/5146) / 61,2 % Branches
+// (2190/3580) im "application"-Report, den `koverVerify` prüft). Sie fangen
+// echte Regressionen, ohne bei kleinen Umbauten zu flattern. Historie:
+// 20 % (Deko) → 60/45 (2026-09-28, Messung damals 70,8/55,7) → 70/55 heute.
 kover {
     reports {
+        /*
+         Messmenge = Produktions- und Debug-Quellen der App, OHNE die reinen
+         Testhilfsklassen aus app/src/debug (ImeTargetActivity = Ziel-Fenster für
+         die instrumentierten UiAutomator-Tests, TestRunnerState = deren State).
+         Beide laufen in Unit-Tests nie — sie ins Gate zu nehmen erhöht nur den
+         Nenner. Kover 0.8: reports.filters gilt für html+log+verify gemeinsam.
+        */
+        filters {
+            excludes {
+                classes(
+                    "com.piotv.keytab.ImeTargetActivity",
+                    "com.piotv.keytab.TestRunnerState"
+                )
+            }
+        }
         verify {
             rule {
                 bound {
-                    minValue = 60 // Prozent Zeilen-Coverage
+                    minValue = 70 // Prozent Zeilen-Coverage
                 }
             }
             rule {
                 bound {
                     coverageUnits = CoverageUnit.BRANCH
                     aggregationForGroup = AggregationType.COVERED_PERCENTAGE
-                    minValue = 45 // Prozent Branch-Coverage
+                    minValue = 55 // Prozent Branch-Coverage
                 }
             }
         }
@@ -52,7 +66,7 @@ tasks.register("coverageGate") {
     group = "verification"
     dependsOn("koverHtmlReport", "koverLog", "koverVerify")
     doLast {
-        println("Coverage-Gate bestanden (Schwellen: 60 % Zeilen / 45 % Branches; Report: build/reports/kover)")
+        println("Coverage-Gate bestanden (Schwellen: 70 % Zeilen / 55 % Branches; Report: build/reports/kover)")
     }
 }
 

@@ -161,4 +161,29 @@ class MainActivityTest {
             folderButton(activity).isEnabled)
     }
 
+    // ---------- v0.25: Boolesche Einstellungs-Schalter (setupBooleanSwitch) ----------
+
+    @Test
+    fun `Einstellungs-Schalter schreiben den Pref und toasten die Rueckmeldung`() {
+        val activity = start()
+        val sw = activity.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(
+            R.id.sw_swipe)
+        assertNotNull("Swipe-Schalter im Layout", sw)
+
+        assertFalse("Default von KEY_SWIPE ist false",
+            com.piotv.keytab.Prefs.of(app).getBoolean(com.piotv.keytab.Prefs.KEY_SWIPE, false))
+
+        sw.isChecked = true
+        assertTrue("Schalter schreibt den Pref", com.piotv.keytab.Prefs.of(app)
+            .getBoolean(com.piotv.keytab.Prefs.KEY_SWIPE, false))
+        assertNotNull("Umschalten toastet die an-Res",
+            org.robolectric.shadows.ShadowToast.getLatestToast())
+
+        sw.isChecked = false
+        assertFalse("Zurueckschalten schreibt ebenfalls", com.piotv.keytab.Prefs.of(app)
+            .getBoolean(com.piotv.keytab.Prefs.KEY_SWIPE, true))
+
+        com.piotv.keytab.Prefs.of(app).edit()
+            .remove(com.piotv.keytab.Prefs.KEY_SWIPE).commit()
+    }
 }

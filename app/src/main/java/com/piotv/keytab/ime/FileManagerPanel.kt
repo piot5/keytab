@@ -176,7 +176,7 @@ class FileManagerPanel(
         val dirSnapshot = currentDir
         filePath?.text = when {
             treeSnapshot != null ->
-                SafPaths.pseudoPath(SafFiles.treeId(treeSnapshot), currentDocId ?: "")
+                SafPaths.pseudoPath(SafFiles.treeId(treeSnapshot), currentDocId.orEmpty())
             dirSnapshot != null -> dirSnapshot.absolutePath
             else -> ""
         }

@@ -233,11 +233,20 @@ class ThemeSettingsActivity : AppCompatActivity() {
                 KeyTabExecutors.io.execute {
                     val json = ThemePrefs.exportColors(prefs)
                     val file = java.io.File(getExternalFilesDir(null), "theme-export.json")
-                    try { AtomicWrites.writeText(file, json) } catch (e: Exception) { e.printStackTrace() }
+                    // Fix: Fehler nicht schlucken (früher printStackTrace) und vor
+                    // allem keinen Erfolg-Toast mehr im Fehlerfall zeigen.
+                    val exported = try {
+                        AtomicWrites.writeText(file, json)
+                        true
+                    } catch (e: Exception) {
+                        android.util.Log.w("KeyTab", "Theme-Export fehlgeschlagen: ${file.absolutePath}", e)
+                        false
+                    }
                     val path = file.absolutePath
                     KeyTabExecutors.main.post {
                         android.widget.Toast.makeText(this@ThemeSettingsActivity,
-                            String.format(getString(R.string.theme_export_toast), path),
+                            if (exported) String.format(getString(R.string.theme_export_toast), path)
+                            else getString(R.string.theme_export_fail),
                             android.widget.Toast.LENGTH_LONG).show()
                     }
                 }

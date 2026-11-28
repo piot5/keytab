@@ -94,4 +94,13 @@ object Prefs {
     const val FILL_FIT = "fit"
     const val FILL_COVER = "cover"
     const val FILL_STRETCH = "stretch"
+
+    /**
+     * In-App-Broadcast: Das gelernte Wörterbuch wurde außerhalb der IME neu
+     * geschrieben (cleanupLearnedDictionary in [MainActivity]). Der laufende
+     * IME-Service lädt daraufhin den User-Dict-Teil seiner Engine aus den
+     * Prefs neu — sonst persistiert seine In-Memory-Engine beim nächsten
+     * gelernten Wort den alten Stand zurück (S1: Cleanup-Race).
+     */
+    const val ACTION_USER_DICT_CLEANED = "com.piotv.keytab.action.USER_DICT_CLEANED"
 }

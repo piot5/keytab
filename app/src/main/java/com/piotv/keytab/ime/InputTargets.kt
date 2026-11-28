@@ -60,6 +60,12 @@ class EditorInputTarget(private val panel: EditorPanel) : InputTarget {
     override fun deleteBackspace() = panel.delete(word = false)
     override fun deleteWord() = panel.delete(word = true)
     override fun deleteBefore(count: Int) = panel.deleteBefore(count)
+    /**
+     * Bewusst identisch zu [deleteBefore]: Der Retry-Vertrag (Key-Simulations-
+     * Fallback für Felder, die deleteSurroundingText ignorieren) ist ein
+     * App-Feld-Problem; das Editor-Panel setzt Löschungen immer direkt um, ein
+     * abweichender Pfad existiert hier nicht.
+     */
     override fun deleteBeforeKeys(count: Int) = panel.deleteBefore(count)
     override fun textBefore(count: Int): String {
         val (text, cursor) = panel.cursorContext() ?: return ""

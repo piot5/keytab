@@ -182,11 +182,17 @@ class WordPredictionManager(
             if (sug == null) {
                 tv.visibility = View.INVISIBLE; tv.tag = null
                 tv.setTag(SuggestionEngine.SNIPPET_TAG, null)
+                tv.setTag(SuggestionEngine.EMOJI_TAG, null)
             } else {
                 tv.visibility = View.VISIBLE
                 tv.text = (eng?.matchCase(sug.word, currentTypedWord, sentenceStart = atSentenceStart)).orEmpty()
                 tv.tag = sug.word
+                // K1: Chip-Tags komplett räumen. Nur SNIPPET_TAG zu leeren ließ beim
+                // Wechsel vom Emoji-Katalog zurück zu Wort-Vorschlägen den alten
+                // EMOJI_TAG stehen — ein Chip-Tap fügte dann das Emoji statt des
+                // angezeigten Worts ein (onChipClick: EMOJI hat Vorrang).
                 tv.setTag(SuggestionEngine.SNIPPET_TAG, null)
+                tv.setTag(SuggestionEngine.EMOJI_TAG, null)
             }
         }
         currentSuggestions = list
@@ -200,6 +206,7 @@ class WordPredictionManager(
                 visibility = View.INVISIBLE
                 tag = null
                 setTag(SuggestionEngine.SNIPPET_TAG, null)
+                setTag(SuggestionEngine.EMOJI_TAG, null)
             }
         }
     }
@@ -218,10 +225,14 @@ class WordPredictionManager(
                 tv.visibility = View.INVISIBLE
                 tv.tag = null
                 tv.setTag(SuggestionEngine.SNIPPET_TAG, null)
+                tv.setTag(SuggestionEngine.EMOJI_TAG, null)
             } else {
                 tv.text = snip
                 tv.tag = null                          // Snippet: Kennzeichnung via SNIPPET_TAG
                 tv.setTag(SuggestionEngine.SNIPPET_TAG, snip)
+                // K1: EMOJI_TAG auch beim Snippet-Chip räumen — ein Rest-Tag
+                // würde den Chip-Tap als Emoji-Commit routen statt als Snippet.
+                tv.setTag(SuggestionEngine.EMOJI_TAG, null)
                 tv.visibility = View.VISIBLE
             }
         }

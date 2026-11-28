@@ -202,7 +202,7 @@ object ThemeApplier {
     }
 
     private fun applySuggestionBar(root: View, s: ThemeState) {
-        for (id in intArrayOf(R.id.key_theme, R.id.key_settings, R.id.key_maximize)) {
+        for (id in intArrayOf(R.id.key_theme, R.id.key_settings, R.id.btn_maximize_file)) {
             val btn = root.findViewById<Button>(id) ?: continue
             btn.setTextColor(s.text)
             btn.background = s.flatKeyState()

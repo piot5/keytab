@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/); versioning
 
 The version is **not** maintained here, but in `app/build.gradle.kts` (`versionCode` / `versionName`). `scripts/check_docs_drift.sh` (CI job "docs") checks on every push that this changelog's head, the fastlane changelog, and the Gradle version match.
 
+## 0.25
+
+- **Maximize moved into the Files tab header.** The separate bottom maximize row is gone from every tab: the button now sits top-left in the file header (`btn_maximize_file`), next to the content it maximizes. The old row's height logic stays as pinned-at-zero transitional stabilizers with reasoned `@Suppress`es (the detekt baseline stays empty) until the collapse contract is cleaned up. A new path row in the Files header shows the current SAF tree/document path (or the plain directory in file mode); a split-mode button next to maximize answers with a placeholder toast for now.
+- **Word corpus up to 50,000 entries per language** (was 6,000): suggestions now reach rare words; loader and per-keystroke performance budget are unchanged.
+- **Fixed: a tap on a word chip could insert an emoji.** Returning from the emoji catalog restored the word chips, but their slots still carried the old `EMOJI_TAG` — the tap then committed the stale emoji instead of the displayed word. Every render path (`updateSuggestions`, `clearSuggestionViews`, `renderSnippetBar`) resets the tag now, as the swipe path always did.
+- **Fixed: dictionary cleanup reverted itself.** The cleanup dialog wrote the cleaned dictionary to prefs, but the running IME kept the artifacts in memory and re-persisted them with the next learned word. Settings now broadcasts `ACTION_USER_DICT_CLEANED` (in-app, `RECEIVER_NOT_EXPORTED`); the service reloads the cleaned user dict into its engine immediately.
+- **Fixed: dictionary persistence blocked the UI and could lose data.** `onTrimMemory` serialized the learned dictionary on the main thread — that work now runs on the serial `keytab-io` executor (write order against `persistUserDict` preserved); `onDestroy` commits synchronously so the final dictionary survives process death right after keyboard shutdown.
+- **Fixed: theme export claimed success on failure.** A failed export logged a bare `printStackTrace` and still showed the success toast — now it logs via `Log.w` and shows the new `theme_export_fail` message (en + de).
+- **Build hygiene:** duplicate `fragment-ktx` declaration removed; the whole tree passes the detekt gate with 0 issues again.
+
 ## 0.24
 
 - **All-files access is gone — replaced by folder access (SAF).** The `MANAGE_EXTERNAL_STORAGE` permission is removed from the app entirely. „Grant all-files access" becomes „Choose folder": the system folder picker (Storage Access Framework, `ACTION_OPEN_DOCUMENT_TREE`) grants a **tree**, and the Files tab lists every file type inside it — implemented directly on `DocumentsContract`, no new dependency. Motivation: least privilege. The app no longer asks for the whole shared storage, only for the folder the user actually picks, and the grant stays revocable in the system UI at any time.

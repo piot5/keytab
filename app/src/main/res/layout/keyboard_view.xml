@@ -533,8 +533,8 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <!-- Header: kompakte Buttons – konsistent zum Editor-Header (minWidth 48dp, 13sp).
-                 Zurück/Hoch getauscht (▲ zurück, ‹ hoch) – visuell linksgebündelt. -->
+            <!-- Header-Buttonleiste: Zurück, Hoch, Einfügen, Geteilt/Modus, Maximieren (links).
+                 Maximieren wurde von der unteren Zeile hierher verlegt. -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -543,35 +543,45 @@
                 android:background="@color/key_bg">
 
                 <Button
+                    android:id="@+id/btn_maximize_file"
+                    style="@style/KeyDark"
+                    android:layout_width="wrap_content"
+                    android:layout_height="24dp"
+                    android:layout_margin="1dp"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:textSize="12sp"
+                    android:text="@string/key_maximize_label"
+                    android:visibility="visible" />
+
+                <Button
                     android:id="@+id/btn_back_dir"
                     style="@style/KeyDark"
                     android:layout_width="wrap_content"
-                    android:layout_weight="0"
-                    android:minWidth="48dp"
-                    android:layout_marginStart="1dp"
-                    android:layout_marginEnd="1dp"
-                    android:textSize="13sp"
-                    android:gravity="center"
+                    android:layout_height="24dp"
+                    android:layout_margin="1dp"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
-                    android:paddingTop="0dp"
-                    android:text="@string/btn_up_label"
+                    android:textSize="12sp"
+                    android:text="@string/btn_back_label"
                     android:visibility="gone" />
 
                 <Button
                     android:id="@+id/btn_up_dir"
                     style="@style/KeyDark"
                     android:layout_width="wrap_content"
-                    android:layout_weight="0"
-                    android:minWidth="48dp"
-                    android:layout_marginStart="1dp"
-                    android:layout_marginEnd="1dp"
-                    android:textSize="13sp"
-                    android:gravity="center"
+                    android:layout_height="24dp"
+                    android:layout_margin="1dp"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
-                    android:paddingTop="0dp"
-                    android:text="@string/btn_back_label"
+                    android:textSize="12sp"
+                    android:text="@string/btn_up_label"
                     android:visibility="gone" />
 
                 <Button
@@ -588,6 +598,20 @@
                     android:text="@string/fm_paste"
                     android:visibility="gone" />
 
+                <Button
+                    android:id="@+id/btn_split_mode"
+                    style="@style/KeyDark"
+                    android:layout_width="wrap_content"
+                    android:layout_height="24dp"
+                    android:layout_margin="1dp"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:textSize="12sp"
+                    android:text="@string/fm_split_mode"
+                    android:visibility="visible" />
+
                 <TextView
                     android:id="@+id/file_dir"
                     android:layout_width="0dp"
@@ -599,6 +623,20 @@
                     android:textColor="@color/text_primary"
                     android:padding="4dp" />
             </LinearLayout>
+
+            <!-- Pfadzeile unterhalb der Buttonleiste (der aktuelle Ordnerpfad). -->
+            <TextView
+                android:id="@+id/file_path"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:ellipsize="start"
+                android:textSize="11sp"
+                android:textColor="@color/text_secondary"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:paddingTop="1dp"
+                android:paddingBottom="1dp" />
 
             <ListView
                 android:id="@+id/file_list"
@@ -641,34 +679,7 @@
             android:layout_weight="2" />
     </LinearLayout>
 
-    <!-- Maximieren-Zeile: steht in den Inhalts-Tabs (Files/Clip/Snippets) ganz
-         unten und ist dort der einzige Weg in den Vollbild-Modus. Sie bleibt
-         auch dann sichtbar, wenn maximiert wurde – sonst käme man nicht zurück.
-         Im abc-Tab gibt es sie nie (dort wäre nichts zu vergrößern), im Editor-
-         Tab sitzt das Symbol ⇲ rechts in der Wortvorhersage-Zeile.
-         Höhe bewusst niedriger als eine Tastenreihe (KeyDark = 42dp): die Zeile
-         ist nur eine Bedienzeile, keine Tastatur – sie kostet in jedem
-         Inhalts-Tab vertikalen Platz und geht 1:1 von der Panel-Höhe ab
-         (PanelHeights.maximizeRowHeight). -->
-    <LinearLayout
-        android:id="@+id/maximize_row"
-        style="@style/KeyRow"
-        android:layout_height="@dimen/maximize_row_height"
-        android:layout_marginTop="0dp"
-        android:layout_marginBottom="0dp"
-        android:gravity="end|center_vertical">
-        <Button
-            style="@style/KeyDark"
-            android:id="@+id/key_maximize"
-            android:layout_width="72dp"
-            android:layout_height="match_parent"
-            android:layout_weight="0"
-            android:layout_marginTop="1dp"
-            android:layout_marginBottom="1dp"
-            android:text="@string/key_maximize_label"
-            android:textSize="16sp"
-            android:paddingTop="0dp"
-            android:minHeight="0dp"
-            android:contentDescription="@string/sug_hide_desc" />
-    </LinearLayout>
+    <!-- Maximieren-Zeile entfernt: Maximieren sitzt jetzt oben links im FileManager-Header.
+         Die unteren Inhalts-Tabs (Files/Clip/Snippets) haben keine eigene Max-Zeile mehr.
+         (Der Editor-Tab behält sein ⇲-Symbol rechts in der Vorhersage-Zeile.) -->
 </LinearLayout>

@@ -186,22 +186,13 @@ class PanelHeightsTest {
         val root = inflateRoot(nightContext())
         val width = app.resources.displayMetrics.widthPixels
         val tabs = root.findViewById<View>(R.id.ime_tabs)
-        val maximize = root.findViewById<View>(R.id.maximize_row)
 
-        maximize.visibility = View.GONE
         val withoutMax = PanelHeights.chromeHeight(root, width)
         assertTrue("Tab-Leiste zaehlt mit: $withoutMax", withoutMax > 0)
 
-        maximize.visibility = View.VISIBLE
-        assertTrue("Maximieren-Zeile zaehlt jetzt mit",
-            PanelHeights.chromeHeight(root, width) > withoutMax)
-
         tabs.visibility = View.GONE
-        assertEquals("nur noch die Max-Zeile sichtbar",
-            PanelHeights.maximizeRowHeight(root),
-            PanelHeights.chromeHeight(root, width))
-        maximize.visibility = View.GONE
-        assertEquals("beide GONE -> 0", 0, PanelHeights.chromeHeight(root, width))
+        assertEquals("nur noch die Tab-Leiste sichtbar",
+            0, PanelHeights.chromeHeight(root, width))
     }
 
     @Test
@@ -270,26 +261,18 @@ class PanelHeightsTest {
             withoutKeyboard - block, withKeyboard)
     }
 
-    // ---------- Maximieren-Zeile: niedriger als eine Tastenreihe ----------
+    // ---------- Keine separate Maximieren-Zeile mehr ----------
 
     @Test
-    fun `Maximieren-Zeile ist niedriger als eine Tastenzeile`() {
+    fun `maximizeRowHeight ist immer 0`() {
         val root = inflateRoot(nightContext())
-        val density = root.resources.displayMetrics.density
-        val row = PanelHeights.maximizeRowHeight(root)
-        // KeyDark (Tastenzeile) ist 42dp hoch; die Maximieren-Zeile ist nur eine
-        // Bedienzeile und kostet in jedem Inhalts-Tab vertikalen Platz.
-        assertTrue("Zeile muss positiv sein: $row", row > 0)
-        assertTrue("Zeile ($row px) muss unter 42dp (${42 * density} px) liegen",
-            row < 42 * density)
-        // Und das Layout muss dieselbe Hoehe benutzen — PanelHeights rechnet mit
-        // der Ressource, nicht mit einer Schaetzung aus einer Messung.
-        assertEquals(row, root.findViewById<View>(R.id.maximize_row).layoutParams.height)
+        // Es gibt keine separate Maximieren-Zeile mehr, der Wert ist immer 0.
+        assertEquals(0, PanelHeights.maximizeRowHeight(root))
     }
 
     @Test
     @Config(qualifiers = "w411dp-h891dp-xhdpi")
-    fun `Inhalts-Panels sind um die Maximieren-Zeile niedriger als der Editor-Tab`() {
+    fun `Inhalts-Panels haben dieselbe Hoehe wie der Editor-Tab`() {
         // Echtes Geraeteprofil (411x891dp, xhdpi): auf Robolectrics Standard-
         // Display (470px hoch) ist das IME-Fenster kleiner als Tastatur + Panel,
         // dann greift die Fensterbegrenzung und die Gleichheit ist rechnerisch
@@ -299,14 +282,12 @@ class PanelHeightsTest {
         val panel = PanelHeights.applyNormalHeights(root, width)
         val editor = root.findViewById<View>(R.id.editor_panel)
         val keyboard = root.findViewById<View>(R.id.kb_panel)
-        // Editor-Tab = Editor-Panel + Tastatur (er hat keine Max-Zeile).
+        // Editor-Tab = Editor-Panel + Tastatur.
         val editorTab = PanelHeights.editorNormalHeight(editor, width) +
             (keyboard.height.takeIf { it > 0 } ?: PanelHeights.measureHeight(keyboard, width))
-        // Inhalts-Tab = Panel + Max-Zeile. Beides gleich hoch.
-        assertEquals("alle Tabs gleich hoch",
-            editorTab, panel + PanelHeights.maximizeRowHeight(root))
-        // Und die Fensterbegrenzung greift hier nicht (sonst waere der Test
-        // wertlos, weil beide Seiten geklemmt waeren).
+        // Alle Tabs gleich hoch (kein Max-Zeile-Abzug mehr).
+        assertEquals("alle Tabs gleich hoch", editorTab, panel)
+        // Und die Fensterbegrenzung greift hier nicht.
         assertTrue("Testfenster muss gross genug sein",
             PanelHeights.availableHeight(root) - PanelHeights.chromeHeight(root, width) >= editorTab)
     }
@@ -314,12 +295,9 @@ class PanelHeightsTest {
     @Test
     fun `maximizeRowHeight ist tab-unabhaengig`() {
         val root = inflateRoot(nightContext())
-        val row = root.findViewById<View>(R.id.maximize_row)
         val visible = PanelHeights.maximizeRowHeight(root)
-        row.visibility = View.GONE
-        // Der Wert muss konstant bleiben: er geht als fester Abzug in die
-        // gecachte Panel-Hoehe ein, unabhaengig vom gerade sichtbaren Tab.
-        assertEquals(visible, PanelHeights.maximizeRowHeight(root))
+        // Es gibt keine separate Maximieren-Zeile mehr — der Wert ist immer 0.
+        assertEquals(0, visible)
     }
 
     // ---------- Vorgaben aus der Config-Datei (TabHeights) ----------
@@ -360,19 +338,15 @@ class PanelHeightsTest {
             PanelHeights.maximizedPanelHeight(root, width, false, 99_999))
     }
 
-    // ---------- Maximieren-Zeile im Layout ----------
+    // ---------- Maximieren-Schalter im Layout ----------
 
     @Test
-    fun `Maximieren-Zeile liegt unter allen Panels und hat einen Knopf`() {
+    fun `Maximieren sitzt im File-Header, nicht in eigener Zeile`() {
         val root = inflateRoot(nightContext())
-        val row = root.findViewById<View>(R.id.maximize_row)
-        val button = root.findViewById<View>(R.id.key_maximize)
-        assertTrue("maximize_row muss im Layout sein", row != null)
-        assertTrue("key_maximize muss im Layout sein", button != null)
-        assertTrue("Knopf ist in der Zeile", button.parent === row)
-        // Unten im Baum: die Zeile ist das letzte Kind der Wurzel.
-        val parent = row.parent as ViewGroup
-        assertEquals("maximize_row muss die unterste Zeile sein",
-            parent.childCount - 1, parent.indexOfChild(row))
+        // Die alte maximize_row ist aus dem Layout entfernt; ihre R.id lässt sich
+        // nicht mehr referenzieren (wäre sie noch da, würde dieser Test gar
+        // nicht kompilieren). Ersatz-Prüfung: der File-Header-Button existiert.
+        assertTrue("btn_maximize_file vorhanden (Maximieren im File-Header)",
+            root.findViewById<View>(R.id.btn_maximize_file) != null)
     }
 }

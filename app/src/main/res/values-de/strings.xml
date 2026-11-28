@@ -153,6 +153,7 @@
     <string name="gradient_mode_radial">Radial</string>
     <string name="theme_export">Theme exportieren</string>
     <string name="theme_export_toast">Theme-Farben exportiert nach: %s</string>
+    <string name="theme_export_fail">Export fehlgeschlagen — Theme-Farben konnten nicht gespeichert werden</string>
     <string name="theme_import">Theme importieren</string>
     <string name="theme_import_ok">Theme importiert (theme-export.json)</string>
     <string name="theme_import_fail">Import fehlgeschlagen — theme-export.json nicht gefunden/ungültig</string>
@@ -179,6 +180,8 @@
     <string name="editor_file_too_large">Datei zu groß für den Editor (max. 1 MB): %1$s</string>
     <string name="fm_open_outside">Dateien außerhalb der App-Ordner lassen sich nicht teilen: %1$s</string>
     <string name="fm_open_in_editor">Im Editor öffnen</string>
+    <string name="fm_split_mode">Modus</string>
+    <string name="fm_split_toast">Geteilte Ansicht noch nicht verfügbar</string>
     <string name="clip_entry_too_large">Zwischenablage-Eintrag zu groß — nicht hinzugefügt (max. 100 KB).</string>
     <string name="snip_from_clip_too_large">Zwischenablage-Text zu groß für ein Snippet (max. 100 KB).</string>
 </resources>

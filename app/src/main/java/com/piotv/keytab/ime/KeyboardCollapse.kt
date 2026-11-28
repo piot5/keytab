@@ -108,8 +108,8 @@ internal object KeyboardCollapse {
         // abgezogen (rund 46dp Leerraum in jedem Vollbild).
         // Oberkante bleibt als Orientierung; die Ausweg-Zeile nur, wo sie hingehoert.
         root.findViewById<View>(R.id.ime_tabs)?.visibility = View.VISIBLE
-        root.findViewById<View>(R.id.maximize_row)?.visibility =
-            if (maximizeRowVisible) View.VISIBLE else View.GONE
+        // Maximieren-Zeile entfernt (Maximieren sitzt jetzt oben links im File-Header);
+        // es gibt keine separate Zeile mehr, die ausgeblendet werden müsste.
         // Die untere Key-Leiste gehoert zur Tastatur: wo die Tastatur bleibt
         // (Editor-Tab), bleibt auch sie — sonst fehlten im Vollbild Leerzeichen,
         // Tab und Enter (die Buchstaben-Ebene hat sie nicht).

@@ -51,7 +51,11 @@ class FileManagerPanel(
 ) {
     data class FileManagerCallbacks(
         val onOpenInEditor: (String) -> Unit = {},
-        val onCommit: (String) -> Unit
+        val onCommit: (String) -> Unit,
+        /** Maximieren-Vollbild umschalten (Service-Delegate). */
+        val onMaximize: () -> Unit = {},
+        /** Split-/Modus-Wechsel (noch nicht implementiert → Toast). */
+        val onSplitMode: () -> Unit = {}
     )
 
     /**
@@ -72,9 +76,12 @@ class FileManagerPanel(
 
     private val list = root.findViewById<ListView>(R.id.file_list)
     private val dirLabel = root.findViewById<TextView>(R.id.file_dir)
+    private val filePath = root.findViewById<TextView>(R.id.file_path)
     private val hint = root.findViewById<TextView>(R.id.file_hint)
     private val back = root.findViewById<Button>(R.id.btn_back_dir)
     private val up = root.findViewById<Button>(R.id.btn_up_dir)
+    private val maximizeFileBtn = root.findViewById<Button>(R.id.btn_maximize_file)
+    private val splitModeBtn = root.findViewById<Button>(R.id.btn_split_mode)
 
     // File-Modus (Fallback): java.io.File-Navigation
     private var currentDir: File? = null
@@ -155,6 +162,25 @@ class FileManagerPanel(
         }
         paste?.setOnClickListener { pasteIntoCurrent() }
         paste?.visibility = if (pendingCopy != null) View.VISIBLE else View.GONE
+
+        maximizeFileBtn?.setOnClickListener { callbacks.onMaximize() }
+        splitModeBtn?.setOnClickListener {
+            callbacks.onSplitMode()
+            toast(context.getString(R.string.fm_split_toast))
+        }
+
+        // Pfadzeile initial befüllen. `tree`/`currentDir` sind mutable — ein
+        // Smart-Cast greift nicht, also einmal in lokale vals sichern; das
+        // entfernt nebenbei das einzige `!!` im App-Code.
+        val treeSnapshot = tree
+        val dirSnapshot = currentDir
+        filePath?.text = when {
+            treeSnapshot != null ->
+                SafPaths.pseudoPath(SafFiles.treeId(treeSnapshot), currentDocId ?: "")
+            dirSnapshot != null -> dirSnapshot.absolutePath
+            else -> ""
+        }
+
         refresh()
     }
 
@@ -496,6 +522,7 @@ class FileManagerPanel(
         val docId = currentDocId ?: return
         val treeId = SafFiles.treeId(activeTree)
         dirLabel?.text = SafPaths.pseudoPath(treeId, docId)
+        filePath?.text = SafPaths.pseudoPath(treeId, docId)
         back?.visibility = if (docBackStack.isNotEmpty()) View.VISIBLE else View.GONE
         up?.visibility = if (SafPaths.parentDocId(docId) != null) View.VISIBLE else View.GONE
         hint?.text = context.getString(R.string.fm_loading)
@@ -533,6 +560,7 @@ class FileManagerPanel(
     private fun refreshFiles() {
         val dir = currentDir ?: return
         dirLabel?.text = dir.absolutePath
+        filePath?.text = dir.absolutePath
         back?.visibility = if (backStack.isNotEmpty()) View.VISIBLE else View.GONE
         up?.visibility = if (dir.parentFile != null) View.VISIBLE else View.GONE
         hint?.text = context.getString(R.string.fm_loading)

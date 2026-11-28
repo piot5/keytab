@@ -44,6 +44,8 @@ class KeyboardViewFactoryTest {
             java.io.File(ctx.cacheDir, "fehlt_keytab_config.txt")
         override fun commitText(text: String) { commits += text }
         override fun commitToApp(text: String) { appCommits += text }
+        var hideKeyboardCalls = 0
+        override fun hideKeyboard() { hideKeyboardCalls++ }
         override val isInputViewShown: Boolean = false
         override fun isPersonalizedProcessingAllowed() = persAllowed
         override fun currentInputConnection() = connection

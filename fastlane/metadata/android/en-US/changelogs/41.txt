@@ -1,0 +1,4 @@
+- Version 0.25: Maximize now lives in the Files tab header; the bottom maximize row is gone. A new path row shows the current folder (SAF tree or directory).
+- Word corpus up to 50,000 entries per language — suggestions reach rare words now.
+- Fixed: tapping a word chip after leaving the emoji catalog could insert the old emoji instead of the word.
+- Fixed: cleaning the learned dictionary no longer reverts with the next typed word; saving runs off the main thread.

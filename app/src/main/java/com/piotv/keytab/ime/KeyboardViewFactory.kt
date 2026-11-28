@@ -37,6 +37,8 @@ class KeyboardViewFactory(private val deps: Deps) {
         fun configFile(): java.io.File
         fun commitText(text: String)
         fun commitToApp(text: String)
+        /** Tastatur (Vollbild-Modus) ein-/ausschalten. */
+        fun hideKeyboard()
         val isInputViewShown: Boolean
         /** Harte Sicherheitsregel: Passwort-/Sensibel-Feld? ([TrailLogic.isPersonalizedProcessingAllowed]). */
         fun isPersonalizedProcessingAllowed(): Boolean
@@ -107,7 +109,9 @@ class KeyboardViewFactory(private val deps: Deps) {
         val editor = EditorPanel(ctx, root, deps.ioExecutor, deps.mainHandler) { deps.commitToApp(it) }
 val fileManager = FileManagerPanel(ctx, root, deps.ioExecutor, deps.mainHandler, FileManagerPanel.FileManagerCallbacks(
     onOpenInEditor = { target -> deps.selectEditor(); editor.openTarget(target) },
-    onCommit = { deps.commitText(it) }
+    onCommit = { deps.commitText(it) },
+    onMaximize = { deps.hideKeyboard() },
+    onSplitMode = { }
 ))
         val snippets = SnippetPanel(
             ctx,

@@ -1,8 +1,10 @@
 package com.piotv.keytab.ime
 
+import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
@@ -11,7 +13,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
-import androidx.core.content.edit
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.CoroutineScope
@@ -79,6 +81,26 @@ class KeyTabImeService : InputMethodService(), ThemeHost, TabHost, SuggestionHos
      */
     private var trailManager: TrailManager? = null
 
+    /**
+     * S1 (Cleanup-Race): [MainActivity] schreibt das bereinigte gelernte
+     * Wörterbuch direkt in die Prefs. Die Engine des laufenden Service hielt
+     * die Artefakte aber noch im Speicher und hätte sie mit dem nächsten
+     * gelernten Wort zurückgeschrieben ([WordPredictionManager] serialisiert
+     * bei persistUserDict den kompletten In-Memory-Zustand). MainActivity
+     * sendet deshalb [Prefs.ACTION_USER_DICT_CLEANED]; dieser Receiver ersetzt
+     * den User-Dict-Teil der Engine durch den bereinigten Stand aus den Prefs
+     * ([SuggestionEngine.restoreUserDict] leert vorher userFreq/bigrams →
+     * echte Replace-Semantik).
+     */
+    private val userDictCleanedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) {
+            val raw = com.piotv.keytab.Prefs.of(ctx)
+                .getString(com.piotv.keytab.Prefs.KEY_USER_DICT, null) ?: return
+            // Main-Thread wie der Tipp-Pfad: Engine-Zugriff bleibt single-threaded.
+            predictionManager?.engine?.restoreUserDict(raw)
+        }
+    }
+
     // Phase 6: Text-Commit-Orchestrierung + View-Aufbau ausgelagert
     private val textCommit = TextCommitController(object : TextCommitController.Host {
         override fun haptic() = this@KeyTabImeService.haptic()
@@ -95,6 +117,10 @@ class KeyTabImeService : InputMethodService(), ThemeHost, TabHost, SuggestionHos
         override fun configFile() = this@KeyTabImeService.configFile()
         override fun commitText(text: String) = this@KeyTabImeService.commitText(text)
         override fun commitToApp(text: String) = this@KeyTabImeService.commitToApp(text)
+        // Vervollständigung des WIP: KeyboardViewFactory.Deps verlangt seit dem
+        // Maximieren-Button im Files-Header ein hideKeyboard()-Delegate; die
+        // Implementierung ist die Vollbild-Umschaltung des Service (KeyboardHost).
+        override fun hideKeyboard() = this@KeyTabImeService.hideKeyboard()
         override val isInputViewShown: Boolean get() = this@KeyTabImeService.isInputViewShown
         override fun isPersonalizedProcessingAllowed(): Boolean =
             TrailLogic.isPersonalizedProcessingAllowed(this@KeyTabImeService.lastEditorInfo)
@@ -193,6 +219,19 @@ class KeyTabImeService : InputMethodService(), ThemeHost, TabHost, SuggestionHos
 
     private var appliedSettings: Map<String, Any?>? = null
     private var appliedDarkMode: Boolean? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        // RECEIVER_NOT_EXPORTED: Ziel-API 34+ verlangt für nicht-systemeigene
+        // Broadcasts eine explizite Flagge; der Empfänger soll nur die eigene
+        // App hören (MainActivity-Cleanup), niemand sonst.
+        ContextCompat.registerReceiver(
+            this,
+            userDictCleanedReceiver,
+            IntentFilter(com.piotv.keytab.Prefs.ACTION_USER_DICT_CLEANED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
 
     override fun onCreateInputView(): View {
         SettingsConfig.importIfChanged(this)
@@ -341,8 +380,15 @@ class KeyTabImeService : InputMethodService(), ThemeHost, TabHost, SuggestionHos
         if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             predictionManager?.let { pm ->
                 pm.engine?.let { engine ->
-                    com.piotv.keytab.Prefs.of(this).edit {
-                        putString(com.piotv.keytab.Prefs.KEY_USER_DICT, engine.serializeUserDict())
+                    // T6: Serialisieren (bis 500 Wörter + 2000 Bigramme) lief hier
+                    // synchron auf dem Main-Thread; persistUserDict hat genau
+                    // diese Arbeit längst in den io-Executor verlegt. Über den
+                    // seriellen keytab-io-Executor bleibt die Schreibreihenfolge
+                    // gegenüber persistUserDict-Läufen erhalten; die Engine-
+                    // Referenz ist schon hier gesichert, das anschließende
+                    // releaseEngine() berührt sie nicht mehr.
+                    ioExecutor.execute {
+                        WordCorpusLoader.saveUserDict(this, engine.serializeUserDict())
                     }
                 }
                 pm.releaseEngine()
@@ -442,13 +488,19 @@ class KeyTabImeService : InputMethodService(), ThemeHost, TabHost, SuggestionHos
     override fun onDestroy() {
         predictionManager?.engine?.let {
             val raw = it.serializeUserDict()
-            com.piotv.keytab.Prefs.of(this).edit {
-                putString(com.piotv.keytab.Prefs.KEY_USER_DICT, raw)
-            }
+            // T6: commit() statt edit{apply()}: onDestroy ist der letzte Strohhalm
+            // vor möglichem Prozess-Tod — apply() schreibt asynchron und kann den
+            // finalen Stand verlieren. Serialisieren läuft bewusst noch synchron
+            // (einmalig, die UI ist bereits weg; der Daemon-io-Executor könnte
+            // vor dem Prozess-Tod nicht mehr fertig werden).
+            com.piotv.keytab.Prefs.of(this).edit()
+                .putString(com.piotv.keytab.Prefs.KEY_USER_DICT, raw)
+                .commit()
         }
         swipeManager = null
         letterPopup.dismiss()
         longPressHandler.removeCallbacksAndMessages(null)
+        runCatching { unregisterReceiver(userDictCleanedReceiver) }
         serviceScope.cancel()
         super.onDestroy()
         releasePanels()

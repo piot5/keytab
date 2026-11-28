@@ -112,8 +112,6 @@ class TabControllerTest {
         assertEquals(TabController.TabKind.EDITOR, controller.currentTabKind())
         assertEquals("Editor: Prediction-Symbol sichtbar", View.VISIBLE,
             r.findViewById<View>(R.id.sug_hide).visibility)
-        assertEquals("Editor: keine Max-Zeile", View.GONE,
-            r.findViewById<View>(R.id.maximize_row).visibility)
     }
 
 
@@ -193,29 +191,23 @@ class TabControllerTest {
         assertEquals("Vollbild-Tag zurueckgesetzt", false, r.getTag(R.id.maximized_state))
         assertEquals("Editor-Normalhoehe wiederhergestellt", normal, editor.layoutParams.height)
     }
-    @Test fun `Snippet ist optional und Maximieren sitzt je nach Tab`() {
+    @Test fun `Keine separate Maximieren-Zeile mehr in jedem Tab`() {
         val r = setup(true, true); val tabs = r.findViewById<TabLayout>(R.id.ime_tabs)
         tabs.getTabAt(3)!!.select(); assertEquals(TabController.TabKind.CLIP, controller.currentTabKind())
         tabs.getTabAt(4)!!.select(); assertEquals(TabController.TabKind.SNIPPET, controller.currentTabKind())
-        // Files/Clip/Snippet: Maximieren-Zeile am unteren Rand (diese Tabs haben
-        // keine Prediction-Zeile).
-        for (i in 2..4) {
-            tabs.getTabAt(i)!!.select()
-            assertEquals("Tab $i: Max-Zeile sichtbar", View.VISIBLE,
-                r.findViewById<View>(R.id.maximize_row).visibility)
-            assertEquals("Tab $i: kein Prediction-Symbol", View.GONE,
-                r.findViewById<View>(R.id.sug_hide).visibility)
-        }
-        // Editor: das Symbol sitzt rechts in der Prediction-Zeile, keine Max-Zeile.
+        // Kein Tab hat mehr eine separate Maximieren-Zeile — Maximieren sitzt
+        // oben links im File-Header (btn_maximize_file), nicht in einer Zeile.
+        // (Die alte R.id.maximize_row ist entfernt und damit nicht mehr
+        // referenzierbar; dass kein Quelltext sie noch benutzt, stellt der
+        // Compiler selbst sicher.)
+        assertTrue("Maximieren sitzt im File-Header",
+            r.findViewById<View>(R.id.btn_maximize_file) != null)
+        // Editor: das Symbol sitzt rechts in der Prediction-Zeile.
         tabs.getTabAt(1)!!.select()
         assertEquals("Editor: Prediction-Symbol sichtbar", View.VISIBLE,
             r.findViewById<View>(R.id.sug_hide).visibility)
-        assertEquals("Editor: keine Max-Zeile", View.GONE,
-            r.findViewById<View>(R.id.maximize_row).visibility)
-        // abc: gar kein Maximieren (nichts zu vergroessern).
+        // abc: kein Prediction-Symbol.
         tabs.getTabAt(0)!!.select()
-        assertEquals("abc: keine Max-Zeile", View.GONE,
-            r.findViewById<View>(R.id.maximize_row).visibility)
         assertEquals("abc: kein Prediction-Symbol", View.GONE,
             r.findViewById<View>(R.id.sug_hide).visibility)
     }
@@ -234,45 +226,26 @@ class TabControllerTest {
         assertTrue("Panel-Hoehen muessen positiv sein: $heights", heights.all { it > 0 })
         assertEquals("Files/Clip/Snippet gleich hoch: $heights", 1, heights.distinct().size)
         // ... und die entspricht der Gesamthoehe des Editor-Tabs (Editor +
-        // Tastatur) minus Maximieren-Zeile — diese Zeile haben nur die
-        // Inhalts-Tabs, der Editor-Tab hat dort das Prediction-Symbol. So sind
-        // alle vier Tabs gleich hoch — oder das Panel weicht auf das Fenster
-        // aus, wenn Editor+Tastatur zu klein sind. Auf dem Geraet gibt das
-        // System das Band zwischen Status- und Navigationsleiste frei, deshalb
-        // die Begrenzung; ohne sie passte der Inhalt nicht ins Fenster.
+        // Tastatur). Es gibt keine separate Maximieren-Zeile mehr, daher kein
+        // Abzug. So sind alle vier Tabs gleich hoch — oder das Panel weicht auf
+        // das Fenster aus, wenn Editor+Tastatur zu klein sind. Auf dem Geraet
+        // gibt das System das Band zwischen Status- und Navigationsleiste frei,
+        // deshalb die Begrenzung; ohne sie passte der Inhalt nicht ins Fenster.
         val editorTotal = r.findViewById<View>(R.id.editor_panel).layoutParams.height +
             r.findViewById<View>(R.id.kb_panel).measuredHeight
         val width = r.resources.displayMetrics.widthPixels
         val window = PanelHeights.availableHeight(r)
-        // Chrome (Tab-Leiste + Maximieren-Zeile) liegt ausserhalb des Panels und
-        // muss im Fenster Platz haben — deshalb erst davon abziehen, dann kippen.
-        val expected = minOf(editorTotal - PanelHeights.maximizeRowHeight(r),
+        // Chrome (Tab-Leiste) liegt ausserhalb des Panels und muss im Fenster
+        // Platz haben — deshalb erst davon abziehen, dann kippen.
+        val expected = minOf(editorTotal,
             window - PanelHeights.chromeHeight(r, width))
-        assertEquals("Panel-Hoehe = min(Editor+Tastatur-Max-Zeile, Band)",
+        assertEquals("Panel-Hoehe = min(Editor+Tastatur, Band)",
             expected, heights.first())
     }
 
-    @Test fun `Maximieren-Zeile nur in den Inhalts-Tabs`() {
-        val r = setup(true, true); val tabs = r.findViewById<TabLayout>(R.id.ime_tabs)
-        // abc, Editor: nein (Editor hat das Prediction-Symbol), Files/Clip/Snip: ja.
-        val expected = listOf(false, false, true, true, true)
-        for ((i, shows) in expected.withIndex()) {
-            tabs.getTabAt(i)!!.select()
-            assertEquals("showsMaximizeRow in Tab $i", shows, controller.showsMaximizeRow())
-            assertEquals("Maximieren-Zeile in Tab $i",
-                if (shows) View.VISIBLE else View.GONE,
-                r.findViewById<View>(R.id.maximize_row).visibility)
-        }
-    }
-
-    @Test fun `Erster Start zeigt den abc-Zustand ohne Maximieren-Zeile`() {
-        // Regression: `addTab()` waehlt Tab 0 (abc) aus, *bevor* der Listener
-        // haengt — sein onTabSelected laeuft also nie. Ohne den Startzustand in
-        // setup() blieb die Maximieren-Zeile stehen, obwohl es im abc-Tab
-        // nichts zu maximieren gibt.
+    @Test fun `Keine separate Maximieren-Zeile mehr`() {
         val r = setup(true, true)
-        assertEquals("abc: keine Maximieren-Zeile beim ersten Start", View.GONE,
-            r.findViewById<View>(R.id.maximize_row).visibility)
+        assertFalse("showsMaximizeRow() ist immer false", controller.showsMaximizeRow())
         assertEquals("abc: kein Maximieren-Symbol in der Vorschlagsleiste", View.GONE,
             r.findViewById<View>(R.id.sug_hide).visibility)
         assertEquals("abc: Tastatur sichtbar", View.VISIBLE,

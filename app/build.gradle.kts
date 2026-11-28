@@ -78,8 +78,8 @@ android {
         applicationId = "com.piotv.keytab"
         minSdk = 24
         targetSdk = 36
-        versionCode = 40
-        versionName = "0.24"
+        versionCode = 41
+        versionName = "0.25"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -180,7 +180,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4")
 
     implementation("androidx.recyclerview:recyclerview:1.3.2")
-    implementation("androidx.fragment:fragment-ktx:1.8.2")
+    // (Doppelte fragment-ktx-Deklaration entfernt — sie stand zusätzlich zu der
+    //  identischen Zeile weiter oben; identische Version, kein Versionsdrift-Risiko.)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.12.2")
     // aarch64-Hosts: Conscrypt 2.5.2 (Robolectric-Transitiv) hat keine linux-aarch_64

@@ -43,16 +43,14 @@ class KeyboardCollapseTest {
         findViewById<View>(R.id.editor_panel).visibility = View.VISIBLE
         findViewById<View>(R.id.kb_panel).visibility = View.VISIBLE
         findViewById<View>(R.id.bottom_row).visibility = View.VISIBLE
-        findViewById<View>(R.id.maximize_row).visibility = View.GONE
         findViewById<View>(R.id.sug_hide).visibility = View.VISIBLE
     }
 
-    /** Files-Tab im Normalzustand: Datei-Panel statt Tastatur, Max-Zeile unten. */
+    /** Files-Tab im Normalzustand: Datei-Panel statt Tastatur, keine Maximieren-Zeile mehr unten. */
     private fun filesTab(): View = root().apply {
         findViewById<View>(R.id.file_panel).visibility = View.VISIBLE
         findViewById<View>(R.id.kb_panel).visibility = View.GONE
         PanelHeights.applyNormalHeights(this, width(this))
-        findViewById<View>(R.id.maximize_row).visibility = View.VISIBLE
     }
 
     @Test
@@ -62,7 +60,6 @@ class KeyboardCollapseTest {
 
         KeyboardCollapse.collapse(r, keyboardVisible = true, maximizeRowVisible = false)
 
-        assertEquals("Editor: keine Maximieren-Zeile", View.GONE, vis(r, R.id.maximize_row))
         assertEquals("Editor: Tastatur bleibt", View.VISIBLE, vis(r, R.id.kb_panel))
         assertEquals("Editor: untere Key-Leiste bleibt (Leerzeichen/Enter)",
             View.VISIBLE, vis(r, R.id.bottom_row))
@@ -75,13 +72,12 @@ class KeyboardCollapseTest {
     }
 
     @Test
-    fun `Inhalts-Tab maximiert ohne Tastatur und mit Maximieren-Zeile`() {
+    fun `Inhalts-Tab maximiert ohne Tastatur und ohne Maximieren-Zeile`() {
         val r = filesTab()
         val window = PanelHeights.maximizeAvailableHeight(r)
 
-        KeyboardCollapse.collapse(r, keyboardVisible = false, maximizeRowVisible = true)
+        KeyboardCollapse.collapse(r, keyboardVisible = false, maximizeRowVisible = false)
 
-        assertEquals("Files: Maximieren-Zeile sichtbar", View.VISIBLE, vis(r, R.id.maximize_row))
         assertEquals("Files: keine Tastatur", View.GONE, vis(r, R.id.kb_panel))
         assertEquals("Files: keine untere Key-Leiste", View.GONE, vis(r, R.id.bottom_row))
         assertEquals("Files: Oberkante (Tab-Leiste) bleibt", View.VISIBLE, vis(r, R.id.ime_tabs))

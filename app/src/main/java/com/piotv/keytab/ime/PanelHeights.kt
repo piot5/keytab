@@ -135,12 +135,11 @@ object PanelHeights {
         val raw = if (cached > 0) cached else {
             val editor = root.findViewById<View>(R.id.editor_panel)
             val keyboard = root.findViewById<View>(R.id.kb_panel)
-            // Die Maximieren-Zeile zeigen nur die Inhalts-Tabs (Files/Clip/Snippet);
-            // im Editor-Tab sitzt das Symbol in der Prediction-Zeile und die Zeile
-            // fehlt (sonst wäre der Editor doppelt bedient). Ein Inhalts-Tab hat sie
-            // also *zusätzlich* und muss sie von der Panel-Höhe abziehen — sonst ist
-            // er um genau diese Zeile höher als der Editor-Tab. Gemessen statt
-            // gerechnet: die Zeilenhöhe hängt an Dichte und Schriftgröße.
+            // Historisch: Hier zog die Maximieren-Zeile der Inhalts-Tabs einen
+            // konstanten Abzug ab, damit diese und der Editor-Tab gleich hoch
+            // waren. Die Zeile existiert nicht mehr — [maximizeRowHeight] liefert
+            // als Übergangs-Stabilisator 0; der Term bleibt bis zum geplanten
+            // Umbau der Höhenrechnung stehen.
             val natural = contentPanelHeight(editor, keyboard, widthPx) -
                 maximizeRowHeight(root)
             if (natural > 0) {
@@ -232,7 +231,7 @@ object PanelHeights {
      * Hoehe von `kb_panel` — sie zaehlt ueber [keyboardBlockHeight] mit.
      * GONE-Zeilen (im abc-Tab die Maximieren-Zeile) zaehlen nicht mit.
      */
-    private val CHROME_IDS = intArrayOf(R.id.ime_tabs, R.id.maximize_row)
+    private val CHROME_IDS = intArrayOf(R.id.ime_tabs)
 
     /**
      * Die zwei Ebenen-Panels der Tastatur (Buchstaben und Symbol-Ebene,
@@ -270,23 +269,18 @@ object PanelHeights {
     /**
      * Summe der sichtbaren Chrome-Zeilen, 0 wenn nichts davon da ist.
      *
-     * @param maximizeRowVisible geplanter Zustand der Maximieren-Zeile, `null`
-     *   = aktueller Zustand. Wird gebraucht, wenn die Zielhoehe **vor** der
-     *   Sichtbarkeitsumstellung berechnet wird (N2): die Zeile ist dann noch
-     *   sichtbar, soll im Vollbild aber verschwinden — sonst waere die
-     *   berechnete Panel-Hoehe um genau diese Zeile zu klein und das Panel
-     *   endete sichtbar ueber dem Fensterrand hinaus.
+     * @param maximizeRowVisible **historisch (N2):** geplanter Zustand der
+     *   Maximieren-Zeile, die es seit dem File-Header-Maximieren nicht mehr
+     *   gibt. Der Parameter bleibt, bis [KeyboardCollapse.collapse] und die
+     *   Tests ihre Signatur ebenfalls umgestellt haben — er fließt nicht mehr
+     *   in die Rechnung ein. Deshalb `@Suppress("UnusedParameter")`.
      */
+    @Suppress("UnusedParameter")
     fun chromeHeight(root: View, widthPx: Int, maximizeRowVisible: Boolean? = null): Int {
         var total = 0
         for (id in CHROME_IDS) {
             val v = root.findViewById<View>(id) ?: continue
-            val visible = if (id == R.id.maximize_row && maximizeRowVisible != null) {
-                maximizeRowVisible
-            } else {
-                v.visibility == View.VISIBLE
-            }
-            if (visible) {
+            if (v.visibility == View.VISIBLE) {
                 total += rowHeight(v, widthPx)
             }
         }
@@ -294,17 +288,15 @@ object PanelHeights {
     }
 
     /**
-     * Höhe der Maximieren-Zeile (unterste Zeile, nur in den Inhalts-Tabs).
-     *
-     * Kommt aus [`R.dimen.maximize_row_height`] — **nicht** aus einer Messung:
-     * die Zeile hat eine feste Layout-Höhe, und [measureHeight] liefert mit
-     * `UNSPECIFIED` die *natürliche* Höhe ihres Inhalts (Material-Button:
-     * mindestens 48dp) statt der gelayouteten Höhe. Der Wert geht als konstanter
-     * Abzug in die Normalhöhe der Inhalts-Panels ein ([applyNormalHeights]) und
-     * darf deshalb nicht vom gerade sichtbaren Tab abhängen.
+     * Höhe der ehemaligen Maximieren-Zeile — jetzt immer 0: Die Zeile existiert
+     * seit dem File-Header-Maximieren nicht mehr. Die Funktion bleibt als
+     * Übergangs-Stabilisator erhalten (Abzug in der Inhalts-Panels-Höhenrechnung,
+     * Tests pinnen das 0), bis der konstante Term komplett entfällt.
+     * `@Suppress` für konstanten Rückgabewert und unbenutzten `root`-Parameter:
+     * beide sind bewusst.
      */
-    fun maximizeRowHeight(root: View): Int =
-        root.resources.getDimensionPixelSize(R.dimen.maximize_row_height)
+    @Suppress("FunctionOnlyReturningConstant", "UnusedParameter")
+    fun maximizeRowHeight(root: View): Int = 0
 
     /**
      * Hoehe der **sichtbaren Tastatur-Ebene** **und** ihrer unteren Key-Leiste —

@@ -84,7 +84,9 @@ internal class TabController(private val host: TabHost) {
     fun updateMaximizeSymbol(root: View) {
         val maximized = root.getTag(R.id.maximized_state) as? Boolean ?: false
         val symbol = if (maximized) "⇱" else "⇲"
-        (root.findViewById<android.widget.TextView>(R.id.key_maximize))?.text = symbol
+        // Maximieren sitzt jetzt oben links im File-Header (btn_maximize_file),
+        // nicht mehr in der unteren maximize_row.
+        (root.findViewById<android.widget.Button>(R.id.btn_maximize_file))?.text = symbol
         (root.findViewById<android.widget.TextView>(R.id.sug_hide))?.text = symbol
     }
 
@@ -458,33 +460,32 @@ internal class TabController(private val host: TabHost) {
     }
 
     /**
-     * Maximieren-Bedienung, abhängig vom Tab:
-     *  * Editor: das Symbol sitzt rechts in der Prediction-Zeile (dort ist die
-     *    Leiste ohnehin sichtbar) — die Max-Zeile entfällt, damit der Editor
-     *    nicht doppelt bedient wird.
-     *  * Files/Clip/Snippets: die Max-Zeile am unteren Rand, weil diese Tabs
-     *    keine Prediction-Zeile haben.
-     *  * abc: **keine** Maximieren-Zeile. Im Buchstaben-Tab gibt es nichts zu
-     *    vergrößern — dort ist die Tastatur selbst das größte Element.
+     * Vorher tab-abhängige Maximieren-Sichtbarkeit: die separate Max-Zeile am
+     * unteren Rand existiert nicht mehr; die Bedienung sitzt oben links im
+     * File-Header (btn_maximize_file in [FileManagerPanel]).
+     *
+     * Übrig bleibt die Prediction-Zeilen-Regel: Das Maximieren-Symbol (sug_hide)
+     * in der Prediction-Zeile existiert nur im Editor-Tab — die Tabs ohne
+     * Prediction-Zeile haben kein Symbol in dieser Zeile.
      */
     private fun applyMaximizeVisibility(root: View, kind: TabKind) {
-        root.findViewById<View>(R.id.maximize_row)?.visibility =
-            if (showsMaximizeRow(kind)) View.VISIBLE else View.GONE
+        // Maximieren-Zeile entfernt (Maximieren sitzt oben links im File-Header).
         root.findViewById<View>(R.id.sug_hide)?.visibility =
             if (kind == TabKind.EDITOR) View.VISIBLE else View.GONE
     }
 
-    /** Zeigt der aktuelle Tab die Maximieren-Zeile am unteren Rand? */
-    fun showsMaximizeRow(): Boolean = showsMaximizeRow(currentKind)
-
     /**
-     * Maximieren-Zeile nur in den Inhalts-Tabs: sie haben keine Prediction-Zeile,
-     * in der das Symbol sitzen könnte. Editor (Symbol in der Prediction-Zeile) und
-     * abc (gar kein Maximieren) haben keine eigene Zeile — auch nicht im
-     * Vollbild-Modus ([KeyboardCollapse.collapse]).
+     * Zeigt der aktuelle Tab die Maximieren-Zeile am unteren Rand? Nein — die
+     * Zeile existiert seit dem File-Header-Maximieren nicht mehr. Die Funktion
+     * bleibt als Übergangs-Stabilisator erhalten: [KeyTabImeService.hideKeyboard]
+     * reicht den Zustand an [KeyboardCollapse.collapse] weiter, und Tests pinnen
+     * das `false`. Mit dem geplanten Umbau des collapse-Vertrags (Signatur ohne
+     * maximizeRowVisible) entfällt sie komplett.
+     *
+     * `@Suppress("FunctionOnlyReturningConstant")`: bewusst konstant `false`.
      */
-    private fun showsMaximizeRow(kind: TabKind): Boolean =
-        kind == TabKind.FILES || kind == TabKind.CLIP || kind == TabKind.SNIPPET
+    @Suppress("FunctionOnlyReturningConstant")
+    fun showsMaximizeRow(): Boolean = false
 
     /** Das Inhalts-Panel, das zu diesem Tab gehoert (nie die Tastatur). */
     private fun contentPanelOf(root: View, kind: TabKind): View? = when (kind) {

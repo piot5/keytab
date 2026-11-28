@@ -270,16 +270,14 @@ class SuggestionControllerTest {
 
     @Test
     fun `Prediction-Zeile bindet das Maximieren-Symbol an den Vollbild-Modus`() {
-        // Der Knopf stand frueher rechts in der Vorschlagsleiste und war nur im
-        // Editor-Tab sichtbar; jetzt steht er in der maximize_row am unteren
-        // Rand und ist unabhängig vom Tab immer da.
+        // Der Knopf steht rechts in der Vorschlagsleiste (sug_hide) und ist
+        // nur im Editor-Tab sichtbar. Die separate Maximieren-Zeile am unteren
+        // Rand wurde entfernt (Maximieren sitzt oben links im File-Header).
         for (editorTab in listOf(true, false)) {
             host.editorTab = editorTab
             controller.setup(root, arrayOfNulls(3), Languages.de)
             assertEquals("Symbol vorhanden (editorTab=$editorTab)", View.VISIBLE,
                 root.findViewById<View>(R.id.sug_hide).visibility)
-            assertEquals("Max-Zeile vorhanden (editorTab=$editorTab)", View.VISIBLE,
-                root.findViewById<View>(R.id.maximize_row).visibility)
         }
     }
 

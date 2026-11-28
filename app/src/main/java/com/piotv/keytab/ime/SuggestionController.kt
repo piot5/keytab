@@ -66,25 +66,21 @@ internal class SuggestionController(private val host: SuggestionHost) {
         // ☺-Katalog-Button (öffnet/blättert den Emoji-Katalog), ◀ (zurück zu den
         // Wortvorschlägen) und ▦ (ganzer Katalog als Tabelle) links in der Leiste.
         emojiBrowser.bind(root, suggestionViews)
-        // Maximieren (Vollbild-Modus) an zwei Stellen, beide mit derselben
-        // Aktion und derselben Symbol-Anzeige:
-        //  * "sug_hide" rechts in dieser Wortvorhersage-Zeile — nur im Editor-Tab
-        //    sichtbar (die kurze Variante direkt neben den Vorschlägen),
-        //  * "key_maximize" in der maximize_row am unteren Rand — in JEDEM Tab.
+        // Maximieren (Vollbild-Modus): "sug_hide" rechts in der
+        // Wortvorhersage-Zeile — nur im Editor-Tab sichtbar.
+        // Das Maximieren für den FileManager sitzt oben links im File-Header
+        // (btn_maximize_file) und wird von TabController.updateMaximizeSymbol()
+        // gesteuert.
         // Symbol: ⇲ normal, ⇱ im Vollbild-Modus.
-        val maximizeRow = root.findViewById<TextView>(R.id.key_maximize)
         val sugHide = root.findViewById<TextView>(R.id.sug_hide)
         val toggleMaximize = {
             host.haptic()
             host.hideKeyboard()
             val maximized = root.getTag(R.id.maximized_state) as? Boolean ?: false
             val symbol = if (maximized) "⇱" else "⇲"
-            maximizeRow?.text = symbol
             sugHide?.text = symbol
         }
-        maximizeRow?.setOnClickListener { toggleMaximize() }
         sugHide?.setOnClickListener { toggleMaximize() }
-        maximizeRow?.text = "⇲"
         sugHide?.text = "⇲"
         // Engine der aktiven Sprache laden (async, bei Wechsel: Reload)
         host.predictionManager?.loadEngine(language)

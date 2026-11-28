@@ -289,6 +289,16 @@ class MainActivity : AppCompatActivity() {
                 when (val result = LearnedDictionaryApi.applyPreview(engine, preview, confirm = true)) {
                     is LearnedDictionaryApi.CleanupResult.Ok -> {
                         prefs.edit().putString(Prefs.KEY_USER_DICT, engine.serializeUserDict()).apply()
+                        // S1 (Cleanup-Race): Die laufende IME-Engine hält die
+                        // gelöschten Artefakte noch im Speicher und würde sie mit
+                        // dem nächsten gelernten Wort zurückpersistieren. Der
+                        // Broadcast (Receiver im IME-Service, solange er lebt)
+                        // lässt die Engine den bereinigten Stand aus den Prefs
+                        // übernehmen; ist kein Service aktiv, lädt der nächste
+                        // Start ohnehin frisch aus den Prefs.
+                        sendBroadcast(
+                            Intent(Prefs.ACTION_USER_DICT_CLEANED).setPackage(packageName)
+                        )
                         Toast.makeText(this, getString(R.string.settings_cleanup_dictionary_done,
                             result.deletedCount), Toast.LENGTH_SHORT).show()
                     }

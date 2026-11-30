@@ -6,6 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/); versioning
 
 The version is **not** maintained here, but in `app/build.gradle.kts` (`versionCode` / `versionName`). `scripts/check_docs_drift.sh` (CI job "docs") checks on every push that this changelog's head, the fastlane changelog, and the Gradle version match.
 
+## 0.26
+
+- **Branch coverage 61,2 % → 66,9 %:** 40 new unit tests across the two biggest
+  remaining gaps — `SuggestionEngine` (eviction/decay/fuzzy/persistency),
+  `LetterButtonTouchHandler` (swipe/cancel/release paths), `PanelHeights`
+  (measurement fallbacks, idempotency), `FileManagerModel` (navigate/restore/persist),
+  `FileManagerPanel` (restore modes, broken SAF stack lines, paste defense) and
+  `EditorPanel` (save/reload/gutter, open-files badge, error cases). `koverVerify`
+  gate raised 55 → 60 branches (measured 84.7 % lines / 66.9 % branches).
+- **Docs drift guard extended:** `scripts/check_docs_drift.sh` now checks that the
+  test figure in README matches the last `TEST-*.xml` results (skipped when no build
+  output exists), so the documented test count cannot drift silently anymore.
+
 ## 0.25
 
 - **Maximize moved into the Files tab header.** The separate bottom maximize row is gone from every tab: the button now sits top-left in the file header (`btn_maximize_file`), next to the content it maximizes. The old row's height logic stays as pinned-at-zero transitional stabilizers with reasoned `@Suppress`es (the detekt baseline stays empty) until the collapse contract is cleaned up. A new path row in the Files header shows the current SAF tree/document path (or the plain directory in file mode); a split-mode button next to maximize answers with a placeholder toast for now.

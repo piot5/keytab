@@ -1,0 +1,4 @@
+## What’s New
+
+- Branch coverage 61,2 % → 66,9 % (Kover gate 55 → 60 branches).
+- Docs drift guard: test figure in README checked against XML results.

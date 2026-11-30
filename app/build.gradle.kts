@@ -21,12 +21,13 @@ detekt {
     parallel = true
 }
 
-// Coverage-Gate: koverVerify ist das harte Gate (70 % Zeilen, 55 % Branches).
+// Coverage-Gate: koverVerify ist das harte Gate (70 % Zeilen, 60 % Branches).
 // Die Schwellen liegen bewusst einige Punkte unter dem gemessenen Stand
-// (Neumessung 2026-11-16: 79,2 % Zeilen (4075/5146) / 61,2 % Branches
-// (2190/3580) im "application"-Report, den `koverVerify` prüft). Sie fangen
+// (Neumessung 2026-11-29: 84,7 % Zeilen (4388/5182) / 66,9 % Branches
+// (2396/3580) im "application"-Report, den `koverVerify` prüft). Sie fangen
 // echte Regressionen, ohne bei kleinen Umbauten zu flattern. Historie:
-// 20 % (Deko) → 60/45 (2026-09-28, Messung damals 70,8/55,7) → 70/55 heute.
+// 20 % (Deko) → 60/45 (2026-09-28, Messung damals 70,8/55,7) → 70/55
+// (2026-11-16, Messung 79,2/61,2) → 70/60 (2026-11-29, Messung 84,7/66,9).
 kover {
     reports {
         /*
@@ -54,7 +55,7 @@ kover {
                 bound {
                     coverageUnits = CoverageUnit.BRANCH
                     aggregationForGroup = AggregationType.COVERED_PERCENTAGE
-                    minValue = 55 // Prozent Branch-Coverage
+                    minValue = 60 // Prozent Branch-Coverage
                 }
             }
         }
@@ -78,8 +79,8 @@ android {
         applicationId = "com.piotv.keytab"
         minSdk = 24
         targetSdk = 36
-        versionCode = 41
-        versionName = "0.25"
+        versionCode = 42
+        versionName = "0.26"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

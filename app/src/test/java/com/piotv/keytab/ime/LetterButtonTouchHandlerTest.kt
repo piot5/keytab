@@ -200,4 +200,75 @@ class LetterButtonTouchHandlerTest {
         touch(MotionEvent.ACTION_UP)
         assertTrue("Auto-Selected-Release committet nicht doppelt", host.commits.isEmpty())
     }
+
+    /** Touch-Event mit eigenen Koordinaten (fuer Swipe-Bewegungen ueber Tasten hinweg). */
+    private fun touchAt(action: Int, x: Float, y: Float): Boolean {
+        val e = MotionEvent.obtain(0, 0, action, x, y, 0)
+        val r = btn.dispatchTouchEvent(e)
+        e.recycle()
+        shadowOf(Looper.getMainLooper()).idle()
+        return r
+    }
+
+    @Test
+    fun `Swipe ueber eine zweite Taste aktiviert den Swipe-Release-Pfad`() {
+        // Robolectric liefert getLocationInWindow fuer nicht angehaengte Views
+        // konstant (0,0) — die Zentren lauten deshalb loc(0,0) + Breite/2:
+        // A=(50,50) bei 100px Breite, B=(100,50) bei 200px Breite.
+        btn.layout(0, 0, 100, 100)
+        val btn2 = Button(app).apply { layout(0, 0, 200, 100) }
+        val map = linkedMapOf<Button, Char>()
+        map[btn] = 'a'
+        map[btn2] = 'b'
+        val swipeManager = SwipeManager(prefs(), map)
+        attachHandler(swipeManager)
+
+        touchAt(MotionEvent.ACTION_DOWN, 10f, 10f)         // Seed: 'a' @ (10,10)
+        touchAt(MotionEvent.ACTION_MOVE, 100f, 50f)        // exakt B-Zentrum -> 'b'
+        assertTrue("echter Tastenwechsel muss ein zweites Sample anlegen",
+            swipeManager.hasSwiped())
+        touchAt(MotionEvent.ACTION_UP, 100f, 50f)
+
+        // Route "ab" ohne Engine -> Route selbst als Kandidat (Score minimal)
+        // -> KEIN Auto-Commit, Kandidaten-Leiste (Fake-Host ohne Root: Return),
+        // und KEIN Tap-Fallback: kein Buchstabe doppelt.
+        assertEquals("kein Tap-Fallback bei Swipe-Kandidaten", 0, taps)
+        assertTrue("kein Commit im Kandidaten-Pfad", host.commits.isEmpty())
+        assertEquals("kein Auto-Select waehrend des Wischens", 0, autoSelects)
+    }
+
+    @Test
+    fun `Bewegung innerhalb derselben Taste bleibt ein Tap`() {
+        btn.layout(0, 0, 100, 100)
+        val map = linkedMapOf<Button, Char>()
+        map[btn] = 'a'
+        val swipeManager = SwipeManager(prefs(), map)
+        attachHandler(swipeManager)
+
+        touchAt(MotionEvent.ACTION_DOWN, 10f, 10f)
+        // 56px Bewegung (> Schwellwert) landet aber auf A selbst -> kein
+        // Tastenwechsel -> hasSwiped()==false -> UP bleibt beim Tap.
+        touchAt(MotionEvent.ACTION_MOVE, 50f, 45f)
+        assertFalse("gleiche Taste ist kein Swipe", swipeManager.hasSwiped())
+        touchAt(MotionEvent.ACTION_UP, 50f, 45f)
+
+        assertEquals("Tap wird normal committet", listOf("a"), host.commits)
+        assertEquals(1, taps)
+        assertTrue("Samples sind nach dem UP aufgeraeumt", !swipeManager.hasSamples())
+    }
+
+    @Test
+    fun `CANCEL im Swipe-Modus raeumt Samples und deaktiviert Swipe`() {
+        btn.layout(0, 0, 100, 100)
+        val map = linkedMapOf<Button, Char>()
+        map[btn] = 'a'
+        val swipeManager = SwipeManager(prefs(), map)
+        attachHandler(swipeManager)
+        touch(MotionEvent.ACTION_DOWN)
+        touch(MotionEvent.ACTION_CANCEL)
+        assertTrue("CANCEL muss die Samples verwerfen", !swipeManager.hasSamples())
+        // Nach CANCEL ist die Geste beendet: kein Commit, kein Tap-Zaehler.
+        assertTrue("kein Commit nach CANCEL", host.commits.isEmpty())
+        assertEquals(0, taps)
+    }
 }

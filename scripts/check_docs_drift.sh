@@ -161,6 +161,34 @@ if command -v python3 >/dev/null 2>&1; then
     fi
 fi
 
+# 7. Test figure in README must match the last XML test results (if any build
+#    output exists — skip otherwise so "docs" stays green before a first build).
+if command -v python3 >/dev/null 2>&1; then
+    if find app/build/test-results -name 'TEST-*.xml' | grep -q . 2>/dev/null; then
+        XML_TESTS=$(python3 - <<'PY'
+import glob, xml.etree.ElementTree as ET
+t = 0
+for p in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
+    try:
+        t += int(ET.parse(p).getroot().get('tests', 0))
+    except Exception:
+        pass
+print(t)
+PY
+        )
+        README_TESTS=$(grep -oE '\*\*[0-9]+ unit tests' README.md | grep -oE '[0-9]+' | head -1)
+        if [ -z "$README_TESTS" ]; then
+            problem "README contains no '**N unit tests** figure'" \
+                    "Add '- **N unit tests in M classes**' to README"
+        elif [ "$README_TESTS" -ne "$XML_TESTS" ]; then
+            problem "README test figure ($README_TESTS) != XML results ($XML_TESTS)" \
+                    "Update README after a measurement change"
+        else
+            ok "README test figure matches XML results ($XML_TESTS)"
+        fi
+    fi
+fi
+
 printf '\n'
 if [ "$FAIL" -eq 0 ]; then
     printf '%sDocs drift check passed.%s\n\n' "$GRN" "$RST"

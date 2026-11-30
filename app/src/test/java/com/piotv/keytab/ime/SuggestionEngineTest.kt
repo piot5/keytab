@@ -286,5 +286,164 @@ class SuggestionEngineTest {
     fun `recordRecent ignoriert leerzeichen`() {
         assertEquals("ls -la", SuggestionEngine.recordRecent("ls -la", "  "))
     }
+
+    // ---------- Lern-Grenzen, Persistenz und Fuzzy-Kanten (Branch-Deckung) ----------
+
+    private val sepEntry = "\u0001"
+    private val sepField = "\u0002"
+
+    private companion object {
+        const val ALPHABET = 26
+    }
+
+    /** Buchstaben-only, unterscheidbarer Wortname (Ziffern waeren nicht learnable). */
+    private fun word(i: Int, prefix: String = "w"): String {
+        var n = i
+        val s = StringBuilder(prefix)
+        while (n > 0) {
+            s.append('a' + n % ALPHABET)
+            n /= ALPHABET
+        }
+        return s.toString()
+    }
+
+    /** Gewicht `word` aus dem serialisierten User-Dictionary (0.0 wenn fehlend). */
+    private fun learnedWeight(e: SuggestionEngine, word: String): Double =
+        e.serializeUserDict().split(sepEntry)
+            .firstOrNull { it.startsWith("$word$sepField") }
+            ?.split(sepField)?.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+
+    @Test
+    fun `learn stoesst jenseits von 500 Woertern das schwaechste ab`() {
+        val e = engine()
+        // w1 nur einmal lernen (schwachstes Gewicht), den Rest je zweimal und
+        // das 501. dreimal — dann ist eindeutig w1 der Kandidat fuer die Eviction.
+        e.learn(null, word(1))
+        for (i in 2..500) repeat(2) { e.learn(null, word(i)) }
+        repeat(3) { e.learn(null, word(501)) }
+        assertFalse("schwaechstes Wort muss rausgeflogen sein", e.knowsWord(word(1)))
+        assertTrue("neuestes Wort muss drin sein", e.knowsWord(word(501)))
+    }
+
+    @Test
+    fun `learn stoesst jenseits von 2000 Bigrammen ab`() {
+        val e = engine()
+        for (i in 1..2001) e.learn(word(i, "p"), word(i, "q"))
+        // Struktur: 500 User-Woerter, 1 leerer Trenner, danach die Bigramme.
+        // Nach der Eviction muessen genau 2000 Bigramm-Eintraege uebrig sein.
+        val parts = e.serializeUserDict().split(sepEntry)
+        assertEquals("Trenner hinter den User-Woertern", 500, parts.indexOf(""))
+        assertEquals("User-Woerter plus Bigramme (Eviction aktiv)",
+            500 + 2000, parts.count { it.isNotEmpty() })
+    }
+
+    @Test
+    fun `nicht lernbares prev erzeugt kein Bigramm`() {
+        val e = engine()
+        e.learn("123", "wort")
+        val parts = e.serializeUserDict().split(sepEntry)
+        assertEquals("nur das gelernte Wort, kein Bigramm-Eintrag",
+            1, parts.count { it.isNotEmpty() })
+        assertTrue(parts.any { it.startsWith("wort$sepField") })
+        assertFalse("Zahlenwort darf nicht als Bigramm-Paar landen",
+            parts.any { it.contains("123") })
+    }
+
+    @Test
+    fun `Decay senkt das Gewicht nach 25 Lernschnitten`() {
+        val e = engine()
+        repeat(3) { e.learn(null, "haus") }
+        val before = learnedWeight(e, "haus")
+        assertTrue("Gewicht muss gelernt sein", before > 0.0)
+        for (i in 1..25) e.learn(null, word(i))
+        val after = learnedWeight(e, "haus")
+        assertTrue("Decay muss das Gewicht senken ($before -> $after)", after < before)
+    }
+
+    @Test
+    fun `Next-Word-Prediction setzt Bigramm-Treffer an die Spitze`() {
+        val e = engine()
+        repeat(3) { e.learn("ich", "bin") }
+        assertEquals("bin", e.suggest("", "ich").first().word)
+    }
+
+    @Test
+    fun `Satzanfang-Prediction ignoriert den Bigramm-Kontext`() {
+        val withBigram = engine()
+        repeat(3) { withBigram.learn("ich", "bin") }
+        val withoutBigram = engine()
+        repeat(3) { withoutBigram.learn(null, "bin") }
+        // Ohne Satzstart dominiert das Bigramm "ich bin" die Reihenfolge.
+        assertEquals("bin", withBigram.suggest("", "ich").first().word)
+        // Mit Satzstart wird der Bigramm-Pfad uebergangen: Die Reihenfolge
+        // muss identisch mit einer Engine sein, die nur das User-Wort kennt.
+        assertEquals(
+            withoutBigram.suggest("", "ich", sentenceStart = true).map { it.word },
+            withBigram.suggest("", "ich", sentenceStart = true).map { it.word })
+        assertTrue(withBigram.suggest("", null, sentenceStart = true).isNotEmpty())
+    }
+
+    @Test
+    fun `Vorschlag mit prev beruecksichtigt Bigramm-Bonus`() {
+        val e = engine()
+        repeat(3) { e.learn("ich", "bin") }
+        // completeWord-Pfad mit prev != null (Bigramm-Bonus in consider()).
+        assertTrue(e.suggest("b", "ich").any { it.word == "bin" })
+        assertTrue(e.suggest("di", "das").isNotEmpty())
+    }
+
+    @Test
+    fun `User-Woerter-Prefix wird fuer Vorschlaege genutzt`() {
+        val e = engine()
+        repeat(3) { e.learn(null, "biber") }
+        assertTrue(e.suggest("bi", null).any { it.word == "biber" })
+    }
+
+    @Test
+    fun `Fuzzy-Korrektur bis Distanz 2 ab sechs Buchstaben`() {
+        val e = engine()
+        assertTrue("Distanz 2 (len>=6) muss 'haus' finden",
+            e.suggest("hausxy", null).any { it.word == "haus" })
+        assertTrue("Distanz 1 (len 4-5) muss ebenfalls greifen",
+            e.suggest("haux", null).any { it.word == "haus" })
+    }
+
+    @Test
+    fun `Fuzzy ueberspringt Kandidaten mit zu grosser Laengendifferenz`() {
+        val e = engine()
+        e.learn(null, "dxyzefgh") // Laengendifferenz 4 > maxDist
+        val s = e.suggest("dxyz", null, max = 10)
+        assertTrue("User-Prefix-Match bleibt trotzdem erhalten",
+            s.any { it.word == "dxyzefgh" })
+        assertFalse("kein Fuzzy-Treffer mit Distanz > maxDist",
+            s.any { it.word == "dies" })
+    }
+
+    @Test
+    fun `Fuzzy-Pool deckt unbekannte Erst- und Zweitbuchstaben und Nutzerwoerter`() {
+        val e = engine()
+        e.learn(null, "zzbein")
+        // 'x'/'y' kommen im Basis-Korpus nicht vor -> Index-Lookups laufen
+        // ins Leere, der User-Scan bleibt als Kandidatenquelle uebrig.
+        assertTrue(e.suggest("xyzt", null).isEmpty())
+        assertTrue("User-Woerter liefern den Pool trotz unbekanntem Index",
+            e.suggest("zzbe", null).any { it.word == "zzbein" })
+    }
+
+    @Test
+    fun `restoreUserDict toleriert kaputte Eintraege`() {
+        val e = engine()
+        val raw = "haus${sepField}2.50$sepEntry" +      // ok
+            "notshort$sepEntry" +                        // kein SEP_FIELD -> parts!=2 -> null
+            "p${sepField}keinezahl$sepEntry" +          // keine Zahl -> toDoubleOrNull null
+            sepEntry +                                   // Abschnittswechsel zu Bigrammen
+            "gold${sepField}1.00"
+        e.restoreUserDict(raw)
+        val ser = e.serializeUserDict()
+        assertTrue("gueltiger User-Eintrag bleibt", ser.contains("haus$sepField"))
+        assertTrue("gueltiges Bigramm bleibt", ser.contains("gold$sepField"))
+        assertFalse("kaputtes Feld muss fallen", ser.contains("notshort"))
+        assertFalse("keine Zahl keine Daten", ser.contains("keinezahl"))
+    }
 }
 

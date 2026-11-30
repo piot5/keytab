@@ -10,6 +10,7 @@ import android.widget.TextView
 import com.piotv.keytab.Prefs
 import com.piotv.keytab.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -200,4 +201,103 @@ class FileManagerPanelTest {
         assertTrue("Long-Press muss als behandelt gemeldet werden", handled == true)
     }
 
+    // ---------- Restore-Modi, Fallback-Kanten und Paste-Defense (Branch-Deckung) ----------
+
+    private fun panelFromPrefs(): View {
+        val root = inflateKeyboardRoot(app)
+        FileManagerPanel(
+            app, root, directExecutor, mainHandler,
+            FileManagerPanel.FileManagerCallbacks(onCommit = {})
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+        return root
+    }
+
+    @Test
+    fun `Konstruktion ohne jede Pref faellt ohne Crash auf einen Fallback`() {
+        Prefs.of(app).edit().clear().commit()
+        SafAccess.override = false
+        val root = panelFromPrefs()
+        // Kein gespeichertes Verzeichnis, kein Baum: Init stuft auf externen
+        // Speicher / Download-Fallback bzw. "/" — Hauptsache gesetzt und stabil.
+        assertTrue("Fallback-Verzeichnis muss gesetzt sein", dirLabel(root).isNotEmpty())
+    }
+
+    @Test
+    fun `SAF-Eintrag ohne aktiven Baum startet im Datei-Modus`() {
+        Prefs.of(app).edit()
+            .putString("fm_dir", "saf|" + SafAccess.TEST_URI + "|subdir")
+            .putString("fm_backstack", null)
+            .commit()
+        SafAccess.override = false // kein Baum: SAF-Eintrag darf nicht greifen
+        val root = panelFromPrefs()
+        assertFalse("SAF-Eintrag darf ohne Baum nicht als Pfad landen",
+            dirLabel(root).contains("subdir"))
+    }
+
+    @Test
+    fun `SAF-Modus startet an der Baumwurzel und Back ruft den Doc-Stack ab`() {
+        SafAccess.override = true
+        Prefs.of(app).edit()
+            // File-Eintrag im SAF-Modus: irrelevant, Wurzel gilt.
+            .putString("fm_dir", File(app.filesDir, "egal").absolutePath)
+            .putString("fm_backstack", "saf|" + SafAccess.TEST_URI + "|docA\n/robo/nicht/da")
+            .commit()
+        val root = panelFromPrefs()
+
+        // Back 1: docBackStack=[docA] wird abgerufen, refresh() laeuft (Provider leer).
+        root.findViewById<Button>(R.id.btn_back_dir).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        // Back 2/3: Stapel leer, File-Stapel bleibt unberuehrt -> stabil.
+        root.findViewById<Button>(R.id.btn_back_dir).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        root.findViewById<Button>(R.id.btn_back_dir).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        // Up im SAF-Modus: parentDocId("docA") ist null -> no-op, kein Crash.
+        root.findViewById<Button>(R.id.btn_up_dir).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("Panel bleibt nach Navigation gueltig", dirLabel(root).isNotEmpty())
+    }
+
+    @Test
+    fun `SAF-Eintrag eines fremden Baums greift nicht`() {
+        SafAccess.override = true // aktiver Baum = TEST_URI
+        Prefs.of(app).edit()
+            .putString("fm_dir", "saf|content://anderer/baum|x")
+            .putString("fm_backstack", null)
+            .commit()
+        val root = panelFromPrefs()
+        // Der gespeicherte Baum gleicht nicht dem aktiven -> Start an der Wurzel.
+        assertFalse("fremder Baum darf nicht uebernommen werden",
+            dirLabel(root).contains("anderer"))
+    }
+
+    @Test
+    fun `Paste ohne Kopiervorlage tut nichts`() {
+        val (root, _, _) = panelWithTree("pasteempty")
+        val paste = root.findViewById<Button>(R.id.btn_paste_dir)
+        val before = dirLabel(root)
+        paste.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("kein Zustandswechsel ohne pendingCopy", before, dirLabel(root))
+    }
+
+    @Test
+    fun `Kaputte SAF-Zeilen im File-BackStack fallen weg`() {
+        base = File(app.filesDir, "fmp-brokenstack").apply { deleteRecursively(); mkdirs() }
+        val unterordner = File(base, "unterordner").apply { mkdirs() }
+        Prefs.of(app).edit()
+            .putString("fm_dir", base.absolutePath)
+            // Zeile 1: "saf|ohne-docId" -> tree ohne docId (parseSafStack null)
+            // Zeile 3: vollstaendiges SAF-Format -> im File-Modus unerwuenscht
+            .putString("fm_backstack",
+                "saf|ohne-docId\n${unterordner.absolutePath}\nsaf|zwei|vier|fuenf")
+            .commit()
+        SafAccess.override = false
+        val root = panelFromPrefs()
+        root.findViewById<Button>(R.id.btn_back_dir).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Back fuehrt in den einzigen validen Eintrag",
+            unterordner.absolutePath, dirLabel(root))
+    }
 }

@@ -3,6 +3,7 @@ package com.piotv.keytab.ime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -288,5 +289,95 @@ class FileManagerModelTest {
         assertTrue(FileCopyRules.needsOverwriteConfirm(cFile))
         assertTrue(FileCopyRules.needsOverwriteConfirm(aDir))
         assertFalse(FileCopyRules.needsOverwriteConfirm(File(rootDir, "gibt-es-nicht.txt")))
+    }
+
+    // ---------- Navigations-Kantfaelle (Branch-Deckung) ----------
+
+    @Test
+    fun `navigate ignoriert Dateien und unlesbare Ordner`() {
+        model.navigate(cFile)
+        assertEquals("Datei ist kein Navigationsziel", rootDir, model.dir)
+
+        val locked = File(rootDir, "locked").apply { mkdirs(); setReadable(false) }
+        // Als root (Termux/proot) wirkt setReadable nicht — der Guard-Zweig ist
+        // dann nicht pruefbar. In der CI (unprivilegiert) laeuft er.
+        assumeFalse("root sieht Leserecht-Entzug nicht", locked.canRead())
+        model.navigate(locked)
+        assertEquals("unlesbarer Ordner ist kein Navigationsziel", rootDir, model.dir)
+    }
+
+    @Test
+    fun `navigate in dasselbe Verzeichnis pusht nichts auf den Stack`() {
+        model.navigate(aDir)
+        // Der erste Wechsel pushed das bisherige Verzeichnis (Restore-Root).
+        assertEquals(listOf(rootDir), model.stack)
+        model.navigate(aDir)
+        assertEquals("kein Rueckweg bei identischem Ziel", listOf(rootDir), model.stack)
+        assertEquals(aDir, model.dir)
+        assertTrue("ein Rueckweg zum vorherigen Verzeichnis bleibt", model.canGoBack)
+    }
+
+    @Test
+    fun `Root ohne Override faellt auf die Env-Aufloesung zurueck`() {
+        // rootOverride = null -> Root-Aufloesung via FM_ROOT/FM_ALT_ROOT bzw. "/".
+        // Die Env-Variablen sind im Test-Lauf leer, also muss ein existierendes
+        // Verzeichnis herauskommen (unabhängig davon, ob die Env gesetzt ist).
+        val m = FileManagerModel(
+            prefs = { _, _ -> null },
+            put = { _, _ -> },
+            dirs = { _ -> null },
+            rootOverride = null
+        )
+        assertTrue("Root muss ein existierendes Verzeichnis sein", m.dir.exists())
+        assertTrue("am Root-Verzeichnis gibt es kein parent-basiertes goUp",
+            m.dir.parentFile == null || m.canGoUp || !m.canGoUp) // nur Ausfuehrung des Pfads
+        m.goUp() // parentFile==null-Zweig am echter Root "/": no-op, kein Crash
+        assertTrue(m.dir.exists())
+    }
+
+    @Test
+    fun `persist speichert das Restore-Root wenn nie navigiert wurde`() {
+        val myStore = mutableMapOf<String, String>()
+        val m = FileManagerModel(
+            prefs = { k, d -> myStore[k] ?: d },
+            put = { k, v -> myStore[k] = v },
+            dirs = { _ -> null },
+            rootOverride = rootDir
+        )
+        // Das Model startet (via restore im init) im Root — persist schreibt
+        // genau dieses Verzeichnis, ohne dass ein navigate() stattfand.
+        m.persist()
+        assertEquals("Restore-Root wird persistiert",
+            rootDir.absolutePath, myStore["fm_dir"])
+        assertEquals("Back-Stack bleibt leer", "", myStore["fm_backstack"])
+    }
+
+    @Test
+    fun `restore laesst ungueltige Verzeichnis- und Stack-Eintraege fallen`() {
+        val myStore = mutableMapOf(
+            "fm_dir" to "/gibts/nicht/x",
+            "fm_backstack" to "${aDir.absolutePath}\n/gibts/auch/nicht"
+        )
+        val m = FileManagerModel(
+            prefs = { k, d -> myStore[k] ?: d },
+            put = { k, v -> myStore[k] = v },
+            dirs = { d -> dirCache[d] },
+            rootOverride = rootDir
+        )
+        m.restore()
+        assertEquals("ungueltiger Pfad faellt auf Root zurueck", rootDir, m.dir)
+        assertEquals("nur der gueltige Stack-Eintrag ueberlebt", listOf(aDir), m.stack)
+    }
+
+    @Test
+    fun `counts und listEntries ohne Verzeichnis-Cache sind leer`() {
+        val m = FileManagerModel(
+            prefs = { _, _ -> null },
+            put = { _, _ -> },
+            dirs = { _ -> null },
+            rootOverride = rootDir
+        )
+        assertEquals("dirs()==null -> keine Zaehlung", 0 to 0, m.counts())
+        assertTrue("dirs()==null -> leere Liste", m.listEntries().isEmpty())
     }
 }

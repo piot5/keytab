@@ -6,6 +6,7 @@ import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import com.piotv.keytab.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -348,5 +349,72 @@ class PanelHeightsTest {
         // nicht kompilieren). Ersatz-Prüfung: der File-Header-Button existiert.
         assertTrue("btn_maximize_file vorhanden (Maximieren im File-Header)",
             root.findViewById<View>(R.id.btn_maximize_file) != null)
+    }
+
+    // ---------- Fallback-Kanten der Hoehenrechnung (Branch-Deckung) ----------
+
+    @Test
+    fun `measureHeight schuetzt vor null, Breite 0 und messgaben Views`() {
+        val width = app.resources.displayMetrics.widthPixels
+        assertEquals("kein View -> 0", 0, PanelHeights.measureHeight(null, width))
+        assertEquals("Breite 0 -> 0", 0, PanelHeights.measureHeight(View(app), 0))
+        // Eine leere View misst 0 Hoehe: der measuredHeight>0-Fallback greift.
+        assertEquals("leere View misst 0", 0, PanelHeights.measureHeight(View(app), width))
+    }
+
+    @Test
+    fun `editorNormalHeight bevorzugt die feste Layout-Hoehe und faellt auf Messung`() {
+        val root = inflateRoot(nightContext())
+        val ed = root.findViewById<View>(R.id.editor_panel)
+        val width = app.resources.displayMetrics.widthPixels
+        assertEquals("feste Layout-Hoehe gewinnt", ed.layoutParams.height,
+            PanelHeights.editorNormalHeight(ed, width))
+        assertEquals("ohne Editor-Panel -> 0", 0, PanelHeights.editorNormalHeight(null, width))
+        assertEquals("Breite 0 -> 0", 0, PanelHeights.editorNormalHeight(ed, 0))
+        // View ohne layoutParams (fixe Hoehe nicht ermittelbar) -> Mess-Fallback.
+        assertEquals("Mess-Fallback ohne fixe Hoehe", 0,
+            PanelHeights.editorNormalHeight(LinearLayout(app), width))
+    }
+
+    @Test
+    fun `contentPanelHeight faellt auf Messung zurueck wenn nothing fix ist`() {
+        val root = inflateRoot(nightContext())
+        val kb = root.findViewById<View>(R.id.kb_panel)
+        val width = app.resources.displayMetrics.widthPixels
+        // Editor ohne fixe Hoehe UND Keyboard ohne Hoehe: beide messen 0 -> 0.
+        val plain = LinearLayout(app)
+        assertEquals("zwei uninformierte Views -> 0", 0,
+            PanelHeights.contentPanelHeight(plain, plain, width))
+        // Editor ohne fixe Hoehe (misst 0), Keyboard ueber measure ermittelt:
+        // Keyboard ist vor dem Layout 0 hoch -> measure-Fallback liefert > 0.
+        val withKb = PanelHeights.contentPanelHeight(plain, kb, width)
+        assertTrue("Keyboard muss ueber die Messung beitragen", withKb > 0)
+    }
+
+    @Test
+    fun `maximizeAvailableHeight ohne Root ist 0`() {
+        assertEquals("ohne Root gibt es kein Hoehenband", 0,
+            PanelHeights.maximizeAvailableHeight(null))
+    }
+
+    @Test
+    fun `applyNormalHeights ist idempotent und Respektiert override`() {
+        val root = inflateRoot(nightContext())
+        val width = app.resources.displayMetrics.widthPixels
+
+        val h1 = PanelHeights.applyNormalHeights(root, width)
+        assertTrue("Layout-Root muss eine Hoehe berechnen", h1 > 0)
+        val filesPanel = root.findViewById<View>(R.id.file_panel)
+        assertEquals("Panel-Hoehe muss gesetzt sein", h1, filesPanel.layoutParams.height)
+
+        // Zweiter Aufruf: Cache hit, kein Re-Messen, identisches Ergebnis.
+        val h2 = PanelHeights.applyNormalHeights(root, width)
+        assertEquals("idempotent", h1, h2)
+
+        // Override gewinnt gegen den Cache (und wird wie immer begrenzt).
+        val h3 = PanelHeights.applyNormalHeights(root, width, overridePx = h1 / 2)
+        assertTrue("override muss eine positive Hoehe setzen", h3 > 0)
+        assertEquals("override koemmt in den Panels an", h3,
+            root.findViewById<View>(R.id.file_panel).layoutParams.height)
     }
 }

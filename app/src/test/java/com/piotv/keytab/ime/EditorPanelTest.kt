@@ -22,6 +22,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
+import java.io.File
 import java.util.concurrent.Executor
 
 /** Direkter Executor: Runnables laufen synchron → deterministische Tests. */
@@ -371,5 +372,100 @@ class EditorPanelTest {
         } finally {
             f.delete()
         }
+    }
+
+    // ---------- Save/Reload/Plakette/Gutter (Branch-Deckung) ----------
+
+    private fun editorFixture(): Triple<View, EditorPanel, EditText> {
+        val root = inflateKeyboardRoot(app)
+        val panel = EditorPanel(app, root, directExecutor, Handler(Looper.getMainLooper()))
+        val et = root.findViewById<EditText>(R.id.editor_input)
+        return Triple(root, panel, et)
+    }
+
+    private fun idleMain() {
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun `saveCurrent schreibt den Editor-Inhalt in die Default-Datei`() {
+        val (_, panel, et) = editorFixture()
+        et.setText("persistenz-test")
+        panel.saveCurrent()
+        idleMain()
+        val f = File(app.getExternalFilesDir(null), "keytab_editor.txt")
+        assertEquals("Inhalt muss in der Default-Datei landen",
+            "persistenz-test", f.readText())
+    }
+
+    @Test
+    fun `saveCurrent schreibt in die geladene Datei und Toast bestaetigt`() {
+        val (_, panel, et) = editorFixture()
+        val dir = File(app.filesDir, "epanel-save").apply { deleteRecursively(); mkdirs() }
+        val f = File(dir, "notiz.txt")
+        f.writeText("alt")
+        panel.openFile(f)
+        idleMain()
+        et.setText("neu")
+        panel.saveCurrent()
+        idleMain()
+        assertEquals("neu", f.readText())
+        assertTrue("Speichern muss bestaetigt werden",
+            ShadowToast.getTextOfLatestToast().contains("notiz"))
+    }
+
+    @Test
+    fun `openFile einer nicht existenten Datei leert den Editor und meldet Leeron`() {
+        val (_, panel, et) = editorFixture()
+        et.setText("alt")
+        panel.openFile(File("/gibts/nirgends/x.txt"))
+        idleMain()
+        // readFile ist defensiv: nicht existente Datei -> "" (kein Crash, kein
+        // haengender Inhalt), gemeldet wird der Leer-Zustand, nicht ein Fehler.
+        assertEquals("defensiver Leerzustand statt Alttext", "", et.text.toString())
+        assertTrue("Leerzustand wird per Toast gemeldet", ShadowToast.shownToastCount() > 0)
+    }
+
+    @Test
+    fun `reloadCurrent stellt den Datei-Inhalt wieder her`() {
+        val (_, panel, et) = editorFixture()
+        val dir = File(app.filesDir, "epanel-reload").apply { deleteRecursively(); mkdirs() }
+        val f = File(dir, "original.txt")
+        f.writeText("original")
+        panel.openFile(f)
+        idleMain()
+        et.setText("veraendert")
+        panel.reloadCurrent()
+        idleMain()
+        assertEquals("original", et.text.toString())
+    }
+
+    @Test
+    fun `Doppeltes Oeffnen zaehlt nur unterschiedliche Dateien`() {
+        val (_, panel, et) = editorFixture()
+        val dir = File(app.filesDir, "epanel-count").apply { deleteRecursively(); mkdirs() }
+        val f1 = File(dir, "a.txt").apply { writeText("a") }
+        val f2 = File(dir, "b.txt").apply { writeText("b") }
+        panel.openFile(f1)
+        idleMain()
+        panel.openFile(f1) // Reload derselben Datei zaehlt nicht
+        idleMain()
+        assertEquals("Reload zaehlt nicht doppelt", 1, panel.openFiles)
+        panel.openFile(f2)
+        idleMain()
+        assertEquals("zwei unterschiedliche Dateien", 2, panel.openFiles)
+        panel.closeAllFiles()
+        assertEquals("Alle schliessen resettet den Zaehler", 0, panel.openFiles)
+        assertEquals("", et.text.toString())
+    }
+
+    @Test
+    fun `Gutter nummeriert logische Zeilen auch ohne Feldbreite`() {
+        val (root, _, et) = editorFixture()
+        et.setText("zeile-a\nzeile-b\nzeile-c")
+        idleMain()
+        val gutter = root.findViewById<TextView>(R.id.editor_gutter)
+        assertTrue("Gutter muss nach mehrzeiligem Text gefuellt sein",
+            gutter.text.isNotBlank())
     }
 }

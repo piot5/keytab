@@ -28,9 +28,15 @@ class ClipboardPanelTest {
 
     private val app: Context get() = RuntimeEnvironment.getApplication()
 
-    private fun setClipboard(text: String) {
+    private fun setClipboard(text: String, sensitive: Boolean = false) {
         val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("test", text))
+        val clip = ClipData.newPlainText("test", text)
+        if (sensitive) {
+            clip.description.extras = android.os.PersistableBundle().apply {
+                putBoolean("android.content.extra.IS_SENSITIVE", true)
+            }
+        }
+        cm.setPrimaryClip(clip)
     }
 
     private fun panel(
@@ -223,5 +229,23 @@ class ClipboardPanelTest {
         setClipboard("y".repeat(TextEditLogic.MAX_STORED_TEXT_CHARS))
         p.capture()
         assertEquals("Gegenprobe: an der Grenze wird gespeichert", 1, p.entries().size)
+    }
+
+    @Test
+    fun `Sensibel markierte Zwischenablage wird weder aufgenommen noch persistiert`() {
+        setClipboard("geheim", sensitive = true)
+        val p = panel()
+        p.capture()
+        p.onSelected()
+        ShadowLooper.runUiThreadTasks()
+
+        assertTrue("Sensibler Clip bleibt aus dem Verlauf", p.entries().isEmpty())
+        val file = java.io.File(app.filesDir, "clipboard_history.txt")
+        assertFalse("Sensibler Clip wird nicht auf die Platte geschrieben",
+            file.exists() && file.readText().contains("geheim"))
+
+        setClipboard("normal")
+        p.onSelected()
+        assertEquals("Gegenprobe: normaler Clip funktioniert weiterhin", listOf("normal"), p.entries())
     }
 }

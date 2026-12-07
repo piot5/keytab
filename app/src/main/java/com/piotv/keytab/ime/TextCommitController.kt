@@ -32,7 +32,12 @@ class TextCommitController(private val host: Host) {
                 // ändert die Buchführung nicht — der alte letzte Zweig griff sonst
                 // mit text[0] auf einen leeren String zu (StringIndexOutOfBounds).
                 text.isEmpty() -> Unit
-                text.length == 1 && text[0].isLetter() -> pm.onCharacter(text)
+                text.length == 1 && text[0].isLetter() -> {
+                    // Passwort-/No-Learning-Felder: Zeichen zwar ins Zielfeld
+                    // schreiben, aber niemals in den Wortpuffer uebernehmen.
+                    // reset() verwirft zusaetzlich Reste eines vorherigen Feldes.
+                    if (pm.isFieldProcessingAllowed()) pm.onCharacter(text) else pm.reset()
+                }
                 text == " " || text == "." || text == "\n" -> pm.onWordCompleted()
                 pm.currentTypedWord.isNotEmpty() && !text[0].isLetter() -> pm.onWordCompleted()
             }

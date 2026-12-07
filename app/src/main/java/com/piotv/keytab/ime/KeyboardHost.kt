@@ -68,7 +68,7 @@ interface TabHost : KeyboardHost {
     /** Dateimanager-Panel (für show() beim Files-Tab). */
     val fileManagerPanel: FileManagerPanel?
 
-    /** Clipboard-Panel (für onSelected() beim Notes-Tab). */
+    /** Clipboard-Panel (für Auto-Capture ausschließlich beim CLIP-Tab). */
     val clipboardPanel: ClipboardPanel?
 
     /** Snippet-Panel (für onSelected() beim Snip-Tab). */

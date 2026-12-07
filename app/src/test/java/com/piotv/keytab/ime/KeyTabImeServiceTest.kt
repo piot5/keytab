@@ -223,4 +223,52 @@ class KeyTabImeServiceTest {
         s.deleteLastWord()
         assertTrue(s.predictionManager!!.currentTypedWord.isEmpty())
     }
+
+    @Test
+    fun `Passwortpuffer wird nicht gesammelt und nach Feldwechsel nicht gelernt`() {
+        val s = inputViewService()
+        val pm = s.predictionManager!!
+        val password = textInfo(InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        s.onStartInput(password, false)
+        s.onStartInputView(password, false)
+
+        for (c in "geheim") s.commitText(c.toString())
+        assertTrue("Passwortzeichen duerfen gar nicht im Wortpuffer landen",
+            pm.currentTypedWord.isEmpty())
+
+        s.onFinishInput()
+        val plain = textInfo()
+        s.onStartInput(plain, false)
+        s.onStartInputView(plain, false)
+        s.commitText(" ")
+        assertFalse("Das Passwort darf im normalen Feld nicht gelernt werden",
+            pm.engine?.userFreq?.containsKey("geheim") == true)
+    }
+
+    @Test
+    fun `Feldstart Feldanzeige und Feldende verwerfen Eingabe- und Vorschlagszustand`() {
+        val s = inputViewService()
+        val pm = s.predictionManager!!
+        val info = textInfo()
+        val suggestion = s.keyboardRoot!!.findViewById<android.widget.TextView>(
+            com.piotv.keytab.R.id.sug_1
+        )
+
+        s.onStartInput(info, false)
+        s.commitText("a")
+        suggestion.text = "alter Vorschlag"
+        suggestion.visibility = android.view.View.VISIBLE
+        s.onStartInput(info, false)
+        assertTrue(pm.currentTypedWord.isEmpty())
+        assertTrue(pm.currentSuggestions.isEmpty())
+        assertEquals(android.view.View.INVISIBLE, suggestion.visibility)
+
+        s.commitText("b")
+        s.onStartInputView(info, true)
+        assertTrue("onStartInputView leert auch ohne onStartInput", pm.currentTypedWord.isEmpty())
+
+        s.commitText("c")
+        s.onFinishInput()
+        assertTrue("onFinishInput verwirft den letzten Feldzustand", pm.currentTypedWord.isEmpty())
+    }
 }

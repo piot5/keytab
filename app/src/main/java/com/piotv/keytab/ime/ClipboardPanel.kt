@@ -1,5 +1,6 @@
 package com.piotv.keytab.ime
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Handler
@@ -108,15 +109,27 @@ class ClipboardPanel(
     /** Öffentliche Historie (für die Picker-Dialoge und Tests). */
     fun entries(): List<String> = history.toList()
 
-    /** Wird beim Wechsel auf den Ablage-/Editor-Tab aufgerufen. */
+    /** Wird ausschliesslich beim Wechsel auf den CLIP-Tab aufgerufen. */
     fun onSelected() {
         if (callbacks.canAutoCapture()) capture()
         refresh()
     }
 
+    /**
+     * Android kennzeichnet vertrauliche Clips seit API 33 mit
+     * `ClipDescription.EXTRA_IS_SENSITIVE`. Der Literal-Schluessel ist identisch
+     * und funktioniert auch mit der Vorabversion des Flags auf API 31/32.
+     */
+    private fun isSensitive(clip: ClipData): Boolean =
+        clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
+
     private fun currentClipboardText(): String? {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
-        return cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
+        val clip = cm.primaryClip ?: return null
+        // Sensible Inhalte weder in den Speicher-Verlauf noch auf die Platte
+        // uebernehmen. Das gilt auch fuer direkte Capture-Aufrufe.
+        if (isSensitive(clip)) return null
+        return clip.getItemAt(0)?.coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
     }
 
     fun capture() {

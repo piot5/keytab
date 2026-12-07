@@ -283,7 +283,8 @@ internal class TabController(private val host: TabHost) {
         if (kind == TabKind.FILES) host.fileManagerPanel?.show()
         if (kind == TabKind.CLIP) { host.clipboardPanel?.onSelected(); host.clipboardPanel?.refreshList(root) }
         if (kind == TabKind.SNIPPET) host.snippetPanel?.onSelected(root)
-        if (kind == TabKind.EDITOR) host.clipboardPanel?.onSelected()
+        // Der Editor liest die Zwischenablage nicht automatisch. Auto-Capture
+        // ist bewusst auf den ausdruecklich geoeffneten CLIP-Tab beschraenkt.
     }
 
     /** Plakette am Editor-Tab neu zeichnen (wird vom Service nach Datei-Öffnen gerufen). */

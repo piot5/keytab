@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/); versioning
 
 The version is **not** maintained here, but in `app/build.gradle.kts` (`versionCode` / `versionName`). `scripts/check_docs_drift.sh` (CI job "docs") checks on every push that this changelog's head, the fastlane changelog, and the Gradle version match.
 
+## 0.27
+
+- **Password/prediction privacy hardening:** letters typed into password fields or fields with `IME_FLAG_NO_PERSONALIZED_LEARNING` no longer enter the typed-word buffer. Input start, input-view transitions and input completion now clear the current word, bigram context and visible suggestion state, preventing sensitive text from crossing field boundaries into suggestions or the learned dictionary. The new field's `EditorInfo` is applied before any settings-driven view rebuild.
+- **Clipboard privacy hardening:** clips marked with `ClipDescription.EXTRA_IS_SENSITIVE` (including the compatible pre-API-33 key) are never copied into memory history or persisted. Automatic capture is restricted to the explicitly opened CLIP tab while the IME is visible and personalized processing is allowed; opening EDITOR no longer captures the clipboard. Ordinary non-sensitive clips keep working.
+- **Regression coverage:** six new tests cover sensitive typing, all input lifecycle transitions, suggestion cleanup, sensitive clips, editor selection and the actual clipboard factory wiring. Both debug and release suites pass with 721 tests, zero failures/errors and one skipped test; detekt and both Kover coverage gates stay green.
+
 ## 0.26
 
 - **Branch coverage 61,2 % → 66,9 %:** 40 new unit tests across the two biggest

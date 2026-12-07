@@ -46,7 +46,8 @@ class KeyboardViewFactoryTest {
         override fun commitToApp(text: String) { appCommits += text }
         var hideKeyboardCalls = 0
         override fun hideKeyboard() { hideKeyboardCalls++ }
-        override val isInputViewShown: Boolean = false
+        var inputShown = false
+        override val isInputViewShown: Boolean get() = inputShown
         override fun isPersonalizedProcessingAllowed() = persAllowed
         override fun currentInputConnection() = connection
         override fun sendKeyEvents(keyCode: Int) { keys += keyCode }
@@ -100,5 +101,27 @@ class KeyboardViewFactoryTest {
         assertEquals(ThemeController.MOON_SYMBOL,
             result.root.findViewById<Button>(R.id.key_theme)?.text.toString())
         assertTrue(deps.isDarkMode())
+    }
+
+    @Test
+    fun `Clipboard Auto-Capture ist in sensiblem Feld gesperrt und danach wieder erlaubt`() {
+        java.io.File(app.filesDir, "clipboard_history.txt").delete()
+        val cm = app.getSystemService(android.content.ClipboardManager::class.java)
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("test", "normaler Clip"))
+        val deps = FakeDeps(app).apply {
+            inputShown = true
+            persAllowed = false
+        }
+        val result = KeyboardViewFactory(deps).create()
+
+        result.clipboardPanel.onSelected()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertTrue("Passwort-/No-Learning-Feld liest die Zwischenablage nicht ein",
+            result.clipboardPanel.entries().isEmpty())
+
+        deps.persAllowed = true
+        result.clipboardPanel.onSelected()
+        assertEquals("Normales Feld behaelt die Clipboard-Funktion",
+            listOf("normaler Clip"), result.clipboardPanel.entries())
     }
 }

@@ -316,14 +316,17 @@ class KeyTabImeService : InputMethodService(), ThemeHost, TabHost, SuggestionHos
 
     override fun onStartInput(attribute: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        // Neue Feldinformation VOR einem moeglichen View-Rebuild setzen: Dessen
+        // Prediction-Manager darf nie die Freigabe des vorherigen Feldes sehen.
+        lastEditorInfo = attribute
         refreshSettings()
+        // Kein Wort-/Bigramm-Kontext darf zwischen Feldern oder Apps weiterleben.
+        predictionManager?.reset()
         // Feld-Start: CapsLock aus, ggf. Auto-Caps (Shift-Zustandsmaschine).
         shiftController.resetForInput(autoCapitalize(attribute))
         // onStartInput kann VOR onCreateInputView feuern (IME-Start, bevor die
         // Tastatur das erste Mal angezeigt wird) → keyboardBinder ist dann noch
         // nicht initialisiert. Guard verhindert UninitializedPropertyAccessException.
-        // Feld für die harte Sicherheitsregel merken (Lernen/Vorschläge/Autokorrektur).
-        lastEditorInfo = attribute
         if (::keyboardBinder.isInitialized) {
             // Passwort-/Sensibel-Feld: Trail dort hart abschalten (TrailLogic).
             keyboardBinder.setEditorInfo(attribute)
@@ -334,14 +337,17 @@ class KeyTabImeService : InputMethodService(), ThemeHost, TabHost, SuggestionHos
 
     override fun onStartInputView(editorInfo: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInputView(editorInfo, restarting)
+        lastEditorInfo = editorInfo
         // Theme-Änderungen (Farben/Alpha aus der Settings-Activity) übernehmen, auch
         // wenn dasselbe Textfeld weiterläuft – onStartInput feuert dann nicht erneut,
         // die Tastatur zeigte sonst die alten Farben (u. a. Alpha nicht angewendet).
         refreshSettings()
-        // Feldwechsel: Trail in Passwort-/Sensibel-Feldern abschalten. Das feuert
-        // zuverlässiger als onStartInput (z. B. bei Fokuswechsel ohne neues Feld).
-        lastEditorInfo = editorInfo
+        // Auch ein Focus-/Sichtbarkeitswechsel ohne onStartInput beginnt einen
+        // neuen Eingabekontext. Insbesondere Passwortreste duerfen hier nicht
+        // in einem spaeteren normalen Feld gelernt oder angezeigt werden.
+        predictionManager?.reset()
         if (::keyboardBinder.isInitialized) keyboardBinder.setEditorInfo(editorInfo)
+        suggestionController.update()
     }
 
     /**
@@ -359,13 +365,10 @@ class KeyTabImeService : InputMethodService(), ThemeHost, TabHost, SuggestionHos
         window.window?.decorView?.let { ViewCompat.requestApplyInsets(it) }
     }
 
-    /**
-     * Feld beendet (Fokus weg / App geschlossen): den gemerkten [EditorInfo]
-     * verwerfen, damit der Passwort-/Sensibel-Zustand nicht in den nächsten
-     * Kontext nachwirkt.
-     */
+    /** Feldende: saemtlichen feldspezifischen Eingabe- und Lernzustand verwerfen. */
     override fun onFinishInput() {
         super.onFinishInput()
+        predictionManager?.reset()
         lastEditorInfo = null
     }
 

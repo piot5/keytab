@@ -151,7 +151,10 @@ val fileManager = FileManagerPanel(ctx, root, deps.ioExecutor, deps.mainHandler,
         context, deps.mainHandler, deps.coroutineScope,
         ClipboardPanel.Callbacks(
             onCommit = { deps.commitToApp(it) },
-            canAutoCapture = { deps.isInputViewShown },
+            // Weder im Hintergrund noch in Passwort-/No-Learning-Feldern lesen.
+            canAutoCapture = {
+                deps.isInputViewShown && deps.isPersonalizedProcessingAllowed()
+            },
             onAddToSnippet = { snippets.addFromClipboard(it) },
             onError = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
         )

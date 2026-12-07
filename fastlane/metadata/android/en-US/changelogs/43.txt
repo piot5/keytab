@@ -1,0 +1,5 @@
+## What’s New
+
+- Password fields no longer fill the typed-word buffer; prediction state is cleared across input-field transitions.
+- Sensitive clips are never persisted, auto-capture is restricted to the CLIP tab outside sensitive fields, and EDITOR no longer captures automatically.
+- Six new privacy regression tests; 721 tests pass in both debug and release variants.

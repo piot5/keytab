@@ -66,7 +66,7 @@ it, pt, nl — each with a 50k-frequency corpus (FrequencyWords / OpenSubtitles 
 
 Five CI jobs run on every push: `docs` (README / CHANGELOG / fastlane notes / version must agree — and a pushed tag must match the version inside its own tree; relative links in `*.md` must resolve; the launcher-icon set must match its density and size budget; every locale must carry the base strings completely), `shell` (every shell script parses under its own interpreter, and shellcheck reports no errors/warnings), `build-test` (assemble + all unit tests), `static-analysis` (Android Lint + detekt) and `coverage` (Kover gate: ≥ 70 % lines, ≥ 60 % branches; test-only debug helpers from `app/src/debug` are excluded from the measured set).
 
-- **715 unit tests in 75 classes** (JUnit + Robolectric); measured coverage 84.7 % lines / 66.9 % branches (2026-11-29).
+- **721 unit tests in 75 classes** (JUnit + Robolectric); measured coverage 84.7 % lines / 66.9 % branches (2026-11-29).
 - **Instrumented typing test on a real device**: `sh scripts/test_on_device.sh` builds, installs (SHA-256-verified), checks the installed `versionCode`, wakes/unlocks the device, drives the real IME and restores the previous keyboard. It is deliberately **not** a CI job — the API-34 emulator is too slow to bring the IME window up, which reported environment failures as product failures.
 - **Supply chain**: Gradle dependency verification by checksum (`gradle/verification-metadata.xml`) and GitHub Actions pinned to commit SHAs — see [`docs/SUPPLY_CHAIN.md`](docs/SUPPLY_CHAIN.md).
 
@@ -74,7 +74,8 @@ Five CI jobs run on every push: `docs` (README / CHANGELOG / fastlane notes / ve
 
 - No `INTERNET` permission. Nothing leaves your device.
 - Minimal storage permissions, requested only on demand.
-- In password fields (and when an app sets `IME_FLAG_NO_PERSONALIZED_LEARNING`), trail, swipe, suggestions and dictionary learning are suppressed in code.
+- In password fields (and when an app sets `IME_FLAG_NO_PERSONALIZED_LEARNING`), trail, swipe, suggestions, typed-word buffering and dictionary learning are suppressed; prediction state is cleared on every input-field transition.
+- Clipboard items marked sensitive are never added to the persistent history. Automatic capture is restricted to the explicitly opened **CLIP** tab and is suppressed in password/sensitive fields; opening **EDITOR** never captures the clipboard.
 
 ## License
 

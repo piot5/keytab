@@ -1,5 +1,7 @@
 package com.piotv.keytab.ime
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Handler
@@ -45,7 +47,7 @@ class TabControllerTest {
         override val inputRouter = InputRouter(Target(), Target())
         override val letterPopup = LetterPopup(Robolectric.buildService(KeyTabImeService::class.java).get())
         override val fileManagerPanel: FileManagerPanel? = null
-        override val clipboardPanel: ClipboardPanel? = null
+        override var clipboardPanel: ClipboardPanel? = null
         override val snippetPanel: SnippetPanel? = null
         override val editorPanel: EditorPanel? = panel
         override fun refreshEditorBadge() = Unit
@@ -87,6 +89,27 @@ class TabControllerTest {
         tabs.getTabAt(2)!!.select()
         assertEquals(TabController.TabKind.FILES, controller.currentTabKind())
         assertEquals(InputKind.APP, host.inputRouter.kind)
+    }
+
+    @Test fun `Editor oeffnen loest kein automatisches Clipboard-Capture aus`() {
+        java.io.File(app.filesDir, "clipboard_history.txt").delete()
+        val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("test", "nicht automatisch speichern"))
+        val clipboard = ClipboardPanel(
+            app,
+            Handler(Looper.getMainLooper()),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+            ClipboardPanel.Callbacks(onCommit = {}, canAutoCapture = { true }),
+            ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+        )
+        host.clipboardPanel = clipboard
+        val r = setup(false, false)
+
+        r.findViewById<TabLayout>(R.id.ime_tabs).getTabAt(1)!!.select()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue("Editor darf die Zwischenablage nicht automatisch uebernehmen",
+            clipboard.entries().isEmpty())
     }
 
     /**

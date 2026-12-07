@@ -69,13 +69,18 @@ class TextCommitControllerTest {
         override fun updateSuggestions() { updates++ }
     }
 
-    private fun rig(withPm: Boolean = true): Triple<TextCommitController, FakeHost, FakeTarget> {
+    private fun rig(
+        withPm: Boolean = true,
+        processingAllowed: Boolean = true
+    ): Triple<TextCommitController, FakeHost, FakeTarget> {
         val appT = FakeTarget()
         val host = FakeHost()
         host.router = InputRouter(appT, FakeTarget())
         if (withPm) {
-            host.pm = WordPredictionManager(app, { it.run() },
-                Handler(Looper.getMainLooper()), arrayOfNulls(3), FakeField())
+            host.pm = WordPredictionManager(
+                app, { it.run() }, Handler(Looper.getMainLooper()), arrayOfNulls(3), FakeField(),
+                personalizedProcessingAllowed = { processingAllowed }
+            )
         }
         return Triple(TextCommitController(host), host, appT)
     }
@@ -178,5 +183,15 @@ class TextCommitControllerTest {
         assertEquals("", host.pm!!.currentTypedWord)
         assertEquals(listOf("ins:,"), appT.ops)
         assertEquals(1, host.shifts)
+    }
+
+    @Test
+    fun `commit in sensiblem Feld schreibt Zeichen ohne Wortpuffer`() {
+        val (c, host, appT) = rig(processingAllowed = false)
+        c.commit("g")
+        c.commit("x")
+        assertEquals("Zeichen erreichen weiterhin das Zielfeld", listOf("ins:g", "ins:x"), appT.ops)
+        assertTrue("Keine Passwortzeichen in der Vorhersage-Buchfuehrung",
+            host.pm!!.currentTypedWord.isEmpty())
     }
 }

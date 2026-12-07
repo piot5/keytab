@@ -329,9 +329,12 @@ class WordPredictionManager(
         currentTypedWord = currentTypedWord.dropLast(1).takeIf { it.isNotEmpty() }.orEmpty()
     }
 
+    /** Verwirft saemtlichen feldspezifischen Text-, Lern- und Anzeigezustand. */
     fun reset() {
         currentTypedWord = ""
         prevTypedWord = null
+        currentSuggestions = emptyList()
+        clearSuggestionViews()
     }
 
     /** Wort abgeschlossen (Space/Punkt/Enter): lernen + State reset. */
